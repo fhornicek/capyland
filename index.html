@@ -72,7 +72,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(min(devicePixelRatio, 2))
 renderer.shadowMap.enabled = true
 document.body.prepend(renderer.domElement)
-const outline = new OutlineEffect(renderer, { defaultThickness: .0052, defaultColor: new THREE.Color('#4b2318').toArray() })
+const outline = new OutlineEffect(renderer, { defaultThickness: .0028, defaultColor: new THREE.Color('#4b2318').toArray() })
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color('#9fdcea')
@@ -460,7 +460,7 @@ let drawPreview
 function buildBag() { // až při prvním otevření: vlastní malé plátno s kopií kapybary
   const r = new THREE.WebGLRenderer({ canvas: $('preview'), antialias: true, alpha: true })
   r.setPixelRatio(min(devicePixelRatio, 2))
-  const fx = new OutlineEffect(r, { defaultThickness: .02, defaultColor: new THREE.Color('#4b2318').toArray() })
+  const fx = new OutlineEffect(r, { defaultThickness: .004, defaultColor: new THREE.Color('#4b2318').toArray() })
   fx.autoClear = true // OutlineEffect si ho sám nenastaví a plátno bez pozadí by se nemazalo
   const stage = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 30), c = capybara()
   stage.add(c.root, sun.clone(), new THREE.HemisphereLight('#ffffff', '#ffe2bd', 1.6))
@@ -540,7 +540,7 @@ function step(a, dt) {
   if (now > a.quiet) a.el.firstChild.hidden = true
 
   const edge = hypot(a.p.x - POOL.x, a.p.z - POOL.z) - POOL.r, bathing = edge < -.25
-  const y = (bathing ? -.72 * SIZE : .09) + (abs(edge) < .8 ? .75 * cos(edge / .8 * PI / 2) : 0) // .09 = místo pro konturu chodidel, cos = hop přes kameny
+  const y = (bathing ? -.72 * SIZE : 0) + (abs(edge) < .8 ? .75 * cos(edge / .8 * PI / 2) : 0) // hop přes kameny
   a.p.y += (y - a.p.y) * min(1, dt * 22)
   a.animate(dt, now, walking && speed, a.emote, bathing)
 }

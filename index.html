@@ -21,16 +21,46 @@
 
   /* Jmenovky a bubliny */
   .tag { position:fixed; left:0; top:0; pointer-events:none; width:0 }
-  .tag:has(p:not([hidden])) { z-index:1 } /* bublina nad cizí jmenovky */
+  .tag:where(:has(p:not([hidden]))) { z-index:1 } /* bublina nad cizí jmenovky */
   .tag b { position:absolute; transform:translateX(-50%); padding:2px 8px 1px; white-space:nowrap; font-size:13px; line-height:1.2; font-weight:700;
            background:#f3d3a2; border:2px solid var(--ink); border-radius:6px; box-shadow:inset 0 -3px #dcb07a }
+  .tag.mine { z-index:2 }
   .tag.mine b { background:var(--yours); box-shadow:inset 0 -3px var(--yours-shade) }
-  .tag p { position:absolute; bottom:0; transform:translateX(-50%); transform-origin:0 100%; margin:0; padding:9px 15px 11px; width:max-content;
+  .tag p { position:absolute; left:var(--shift,0px); bottom:0; transform:translateX(-50%); transform-origin:0 100%; margin:0; padding:9px 15px 11px; width:max-content;
            max-width:230px; overflow-wrap:anywhere; text-align:center; background:var(--steam); border:3px solid var(--ink); border-radius:20px;
            box-shadow:inset 0 -5px #e6dcc8; animation:pop .2s ease-out }
-  .tag p::after { content:""; position:absolute; left:50%; bottom:-9px; width:12px; height:12px; background:#e6dcc8;
+  .tag p::after { content:""; position:absolute; left:calc(50% - var(--shift,0px)); bottom:-9px; width:12px; height:12px; background:#e6dcc8;
            border:solid var(--ink); border-width:0 3px 3px 0; transform:translateX(-50%) rotate(45deg) }
   @keyframes pop { from { scale:.5 } 70% { scale:1.06 } }
+
+  /* Cedulky míst: dřevěná = něco se stane, modrá jako noren = vchod do jiné místnosti */
+  .spot { position:fixed; transform:translate(-50%,-100%); padding:5px 12px 6px; white-space:nowrap; font-size:15px; font-weight:700; line-height:1.2;
+         background:var(--wood-lit); border:3px solid var(--ink); border-radius:8px; box-shadow:inset 0 -4px var(--wood) }
+  .spot::after { content:""; position:absolute; left:50%; bottom:-10px; border:solid transparent; border-width:8px 7px 0; border-top-color:var(--ink); translate:-50% 0 }
+  .spot.exit { color:var(--steam); background:var(--noren); box-shadow:inset 0 -4px var(--noren-shade) }
+  .spot:hover { background:var(--yours); color:var(--ink); box-shadow:inset 0 -4px var(--yours-shade) }
+  .spot:active { margin-top:2px }
+  .playing .spot { display:none }
+
+  /* Měna, minihra */
+  .yuzu { width:22px; height:22px; flex:none; vertical-align:-5px }
+  .purse, #hud { display:flex; align-items:center; gap:7px; padding:5px 13px 8px 9px; font-size:20px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums;
+         background:var(--wood-lit); border:3px solid var(--ink); border-radius:10px; box-shadow:inset 0 -5px var(--wood) }
+  .purse { position:fixed; z-index:2; top:14px; right:14px }
+  #hud { position:fixed; z-index:2; top:14px; left:50%; translate:-50% 0; gap:18px; padding-inline:16px; background:var(--yours); box-shadow:inset 0 -5px var(--yours-shade); font-size:24px }
+  #time { min-width:2.3em; text-align:right }
+  body:not(.playing) #hud { display:none }
+  .pop { position:fixed; z-index:2; transform:translate(-50%,-100%); pointer-events:none; font-size:26px; font-weight:800; color:var(--steam); -webkit-text-stroke:5px var(--ink); paint-order:stroke fill; animation:rise .75s ease-out both }
+  @keyframes rise { from { translate:0 12px; scale:.6 } 30% { scale:1.15 } to { translate:0 -34px; opacity:0 } }
+
+  /* Závěs mezi místnostmi */
+  #curtain { position:fixed; inset:0; z-index:5; display:flex; overflow:hidden; pointer-events:none }
+  #curtain span { flex:1; background:var(--noren); border:solid var(--ink); border-width:0 3px 5px; box-shadow:inset 0 -16px var(--noren-shade); translate:0 -101%; transition:translate .36s ease-in-out }
+  #curtain span:nth-child(even) { transition-delay:.07s }
+  #curtain b { position:absolute; inset:0; display:grid; place-items:center; padding:20px; text-align:center; font-size:clamp(36px,7vw,76px); font-weight:800; line-height:1.05; color:var(--steam); opacity:0; transition:opacity .2s }
+  #curtain.shut { pointer-events:auto }
+  #curtain.shut span { translate:none }
+  #curtain.shut b { opacity:1; transition-delay:.16s }
 
   /* Lišta: prkno a kádě */
   form { --tub:70px; position:fixed; z-index:2; left:50%; bottom:max(14px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:10px;
@@ -64,24 +94,31 @@
   .noren::before { content:""; position:absolute; z-index:1; inset:0 0 auto; height:19px; background:var(--wood); border:3px solid var(--ink); border-radius:10px; box-shadow:inset 0 3px var(--wood-lit),inset 0 -4px var(--wood-shade) }
   .noren span { flex:1; display:grid; place-items:center; padding-top:16px; background:var(--noren); border:3px solid var(--ink); border-radius:0 0 7px 7px;
          box-shadow:inset 0 -7px var(--noren-shade); transform-origin:50% 0; animation:sway .95s ease-out backwards }
-  .noren span:nth-child(2) { animation-delay:.05s } .noren span:nth-child(3) { animation-delay:.1s }
-  .noren span:nth-child(4) { animation-delay:.15s } .noren span:nth-child(5) { animation-delay:.2s }
   @keyframes sway { from { transform:skewX(16deg) scaleY(.82) } 35% { transform:skewX(-9deg) } 62% { transform:skewX(5deg) } 82% { transform:skewX(-2deg) } }
-  .mirror { display:flex; flex-direction:column; min-height:0; padding:9px 9px 0; text-align:center }
+  .mirror { position:relative; display:flex; flex-direction:column; min-height:0; padding:9px 9px 0; text-align:center }
   .mirror p { margin:18px 0 0; font-size:14px }
   #preview { flex:1; width:100%; min-height:0; border-radius:4px; cursor:grab; box-shadow:0 0 0 3px var(--ink),0 0 0 9px var(--wood),0 0 0 12px var(--ink);
          background:radial-gradient(30% 3.4% at 51% 91.5%,#6fa553 98%,#0000),radial-gradient(60% 12% at 50% 92%,#8fd06a 99%,#0000),
                     radial-gradient(72% 16% at 50% 93%,#f6dca4 99%,#0000),radial-gradient(82% 19% at 50% 93.5%,#d8f6f7 99%,#0000),linear-gradient(#c4ecf3 60%,#58c4dc 60%) }
   #preview:active { cursor:grabbing }
+  .mirror .purse { display:none; position:absolute; top:18px; right:18px }
+  .shop .mirror .purse { display:flex }
+  #buy { align-self:center; margin-top:8px; padding:9px 20px 13px; font-size:18px; font-weight:800; background:var(--yours); border:3px solid var(--ink); border-radius:10px; box-shadow:inset 0 -5px var(--yours-shade) }
+  #buy:active { translate:0 2px }
+  #buy:disabled { background:#e4d3b4; box-shadow:inset 0 -5px #cbb68f; cursor:not-allowed }
+  #slots p { margin:6px 0 4px }
   #slots { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 12px 0 4px; scrollbar-width:thin; scrollbar-color:var(--wood) transparent }
   h3 { margin:14px 0 4px; font-size:19px; font-weight:700 }
   h3:first-child { margin-top:0 }
-  .items { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); grid-auto-rows:126px;
-         background:repeating-linear-gradient(#0000 0 78px,var(--ink) 78px 80px,var(--wood-lit) 80px 83px,var(--wood) 83px 87px,var(--wood-shade) 87px 90px,var(--ink) 90px 92px,#0000 92px 126px) }
+  .items { --row:126px; display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); grid-auto-rows:var(--row);
+         background:repeating-linear-gradient(#0000 0 78px,var(--ink) 78px 80px,var(--wood-lit) 80px 83px,var(--wood) 83px 87px,var(--wood-shade) 87px 90px,var(--ink) 90px 92px,#0000 92px var(--row)) }
   .items button { display:flex; flex-direction:column; align-items:center; line-height:1.1; font-size:13px }
   .items img { width:78px; height:78px; margin-bottom:17px; transition:translate .14s ease-out }
   .items button:hover img { translate:0 -4px }
   .items span { padding:3px 7px 1px; border:2px solid transparent; border-radius:6px }
+  .shop .items { --row:150px }
+  .items small { display:flex; align-items:center; gap:3px; margin-top:2px; font-size:14px; font-weight:700 }
+  .items small .yuzu { width:17px; height:17px }
   .items [aria-pressed=true] img { background:radial-gradient(circle at 50% 58%,#ffd08a 35px,#0000 36px) }
   .items [aria-pressed=true] span { background:var(--yours); border-color:var(--ink) }
   .items :focus-visible { outline-offset:-3px; border-radius:8px }
@@ -98,13 +135,18 @@
     dialog { width:calc(100vw - 40px); padding:80px 24px 20px }
     dialog[open] { grid-template:36% minmax(0,1fr) / 1fr; gap:22px }
     .noren { height:80px; padding-inline:26px; font-size:34px }
-    .mirror p { display:none }
+    dialog:not(.shop) .mirror p { display:none }
+    .shop[open] { grid-template-rows:46% minmax(0,1fr) }
+    .spot { padding:3px 8px 4px; font-size:12px; border-width:2px; z-index:1 }
+    .tag b { padding:0 5px; font-size:10px; border-width:2px }
+    .tag p { max-width:130px; padding:5px 9px 7px; font-size:12px }
+    .playing .purse { display:none } /* vedle počítadla není místo */
     #slots { padding-right:6px }
     .items { grid-template-columns:repeat(auto-fill,minmax(76px,1fr)) }
     .items button { font-size:12px }
     .items span { padding-inline:3px }
   }
-  @media (max-height:480px) { dialog { padding-top:72px } .noren { height:70px; font-size:30px } .mirror p { display:none } }
+  @media (max-height:480px) { dialog { padding-top:72px } .noren { height:70px; font-size:30px } dialog:not(.shop) .mirror p { display:none } .mirror p { margin-top:14px } }
   @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important } }
 </style>
 <script type="importmap">{"imports":{
@@ -112,6 +154,10 @@
   "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="yuzu" viewBox="0 0 24 24"><g stroke="#4b2318" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="14" r="8.5" fill="#ffdc45"/><path d="M12 6c1-4 5-5 8-4-1 4-4 5-8 4z" fill="#4f9a45"/></g><path d="M7 14c0-2 1-3.500 3-4.200" fill="none" stroke="#fffdf5" stroke-width="2" stroke-linecap="round"/></symbol></svg>
+<div class="purse" title="Tvoje yuzu"><svg class="yuzu" aria-hidden="true"><use href="#yuzu"/></svg><b></b></div>
+<div id="hud"><span id="time"></span><span><svg class="yuzu" aria-hidden="true"><use href="#yuzu"/></svg> <span id="caught"></span></span></div>
+<div id="curtain"><span></span><span></span><span></span><span></span><span></span><b role="status"></b></div>
 <form>
   <button type="button" id="open" title="Šatna" aria-label="Šatna"><img src="assets/icons/bag.webp" alt=""></button>
   <button type="button" id="wave" title="Zamávat" aria-label="Zamávat"><img src="assets/icons/wave.webp" alt=""></button>
@@ -120,8 +166,9 @@
   <button type="submit" title="Říct" aria-label="Říct"><img src="assets/icons/send.webp" alt=""></button>
 </form>
 <dialog id="bag" closedby="any" aria-labelledby="bag-title">
-  <h2 id="bag-title" class="noren" aria-label="Šatna"><span>Š</span><span>A</span><span>T</span><span>N</span><span>A</span></h2>
-  <div class="mirror"><canvas id="preview"></canvas><p>Tažením kapybaru otočíš</p></div>
+  <h2 id="bag-title" class="noren" aria-label="Šatna"></h2>
+  <div class="mirror"><canvas id="preview"></canvas><div class="purse"><svg class="yuzu" aria-hidden="true"><use href="#yuzu"/></svg><b></b></div>
+    <p id="note" role="status"></p><button type="button" id="buy"></button></div>
   <div id="slots"></div>
   <button type="button" id="close" aria-label="Zavřít" autofocus><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4l14 13M17 3L4 17"/></svg></button>
 </dialog>
@@ -144,7 +191,9 @@ const VIEW = { w: 34, h: 21, tilt: 35 * PI / 180, x: 0, z: -2.6 }
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 160)
 camera.position.set(VIEW.x, sin(VIEW.tilt) * 60, VIEW.z + cos(VIEW.tilt) * 60)
 camera.lookAt(VIEW.x, 0, VIEW.z)
-scene.add(new THREE.HemisphereLight('#ffffff', '#ffe2bd', 1.6))
+camera.updateMatrixWorld()
+const hemi = new THREE.HemisphereLight('#ffffff', '#ffe2bd', 1.6) // barvy světla mění enter() podle místnosti
+scene.add(hemi)
 const sun = new THREE.DirectionalLight('#fff4de', 1.6)
 sun.position.set(-6, 16, 14)
 sun.castShadow = true
@@ -209,9 +258,11 @@ const DARK = '#7d4e38', INK = '#3a1a12'
 const ITEMS = {
   hat: { none: 'Nic', tangerine: 'Mandarinka', towel: 'Ručník', straw: 'Slamák', beanie: 'Kulich', crown: 'Koruna', flower: 'Kytička' },
   face: { none: 'Nic', shades: 'Sluneční brýle', glasses: 'Kulaté brýle' },
-  body: { none: 'Nic', red: 'Červená mikina', blue: 'Modrá mikina', yellow: 'Žlutá mikina', green: 'Zelená mikina', purple: 'Fialová mikina' },
+  body: { none: 'Nic', red: 'Červená mikina', blue: 'Modrá mikina', yellow: 'Žlutá mikina', green: 'Zelená mikina', purple: 'Fialová mikina', swim: 'Plavky' },
+  pet: { none: 'Nic', duck: 'Kačenka' },
 }
-const SLOTS = { hat: 'Na hlavu', face: 'Na oči', body: 'Na tělo' }
+const PRICE = { towel: 10, flower: 15, straw: 25, beanie: 30, crown: 150, glasses: 20, shades: 30, blue: 20, yellow: 20, green: 20, purple: 20, swim: 25, duck: 80 } // v yuzu; co tu není, se nedá koupit
+const SLOTS = { hat: 'Na hlavu', face: 'Na oči', body: 'Na tělo', pet: 'Mazlíček' }
 const HOODIES = { red: '#ef5f59', blue: '#4f9ed9', yellow: '#f2b63c', green: '#62b56b', purple: '#a37bd0' }
 
 // ponytail: geometrie se staví pro každou kapybaru zvlášť; až jich budou desítky, sdílet ji.
@@ -335,17 +386,26 @@ function capybara(furHex = '#dd9a58') {
     }
   }
   const wearables = { hat: { tangerine, towel, straw, beanie, crown, flower }, face: { shades, glasses } }
+  // Plavky: pas na trupu a nohavičky, které se hýbou s nohama
+  const swimCloth = toon('#2fa9a5')
+  const swim = [add(body, upright([[.2, 0, .45, .39, 2.2], [.38, 0, .545, .485, 2.2], [.64, 0, .575, .515, 2.2]], { back: 3, front: 9 }), swimCloth),
+    add(body, new THREE.TorusGeometry(.545, .045, 10, 48).rotateX(PI / 2), '#fff6e6', 0, .62, 0, [1, 1, .9]),
+    ...limbs.map(({ leg }) => add(leg, upright([[-.15, 0, .235, .25], [.1, 0, .225, .245]], { back: 9, front: 3 }), swimCloth))]
+  const pet = new THREE.Group() // chodí ve světě samostatně, viz step()
   let dressed = true
 
   let phase = random() * 9, blink = 2
   return {
-    root,
+    root, pet,
     wear(outfit) {
       for (const slot in wearables) for (const id in wearables[slot]) wearables[slot][id].visible = outfit[slot] === id
-      dressed = outfit.body !== 'none'
+      dressed = Object.hasOwn(HOODIES, outfit.body)
+      for (const m of swim) m.visible = outfit.body === 'swim'
+      pet.visible = outfit.pet === 'duck'
+      if (pet.visible && !pet.children.length) duck(pet, 0, 0, 0, 1.15)
       if (dressed) { cloth.color.set(HOODIES[outfit.body]); seam.color.set(HOODIES[outfit.body]).multiplyScalar(.5) }
     },
-    animate(dt, t, walking, emote, bathing) {
+    animate(dt, t, { walking, emote, bathing, sitting, lean = 0 } = {}) {
       phase += dt * (walking ? 4 + walking * 1.6 : 2) // walking = rychlost, nohy kmitají podle ní
       blink = blink < -.12 ? 2 + random() * 4 : blink - dt
       const happy = walking || emote || bathing, k = min(1, dt * 14), w = sin(phase)
@@ -357,8 +417,8 @@ function capybara(furHex = '#dd9a58') {
       const dance = emote === 'dance', wave = emote === 'wave'
       for (const { s, arm, leg, sleeve } of limbs) {
         sleeve.visible = hoodie.visible
-        to(leg.rotation, 'x', walking ? w * s * .75 : 0)
-        to(arm.rotation, 'x', walking ? -w * s * .7 : 0)
+        to(leg.rotation, 'x', walking ? w * s * .75 : sitting ? -1.45 - lean : 0)
+        to(arm.rotation, 'x', walking ? -w * s * .7 : sitting ? -.45 : 0)
         to(arm.rotation, 'z', dance ? s * (2.2 + sin(t * 10 + s) * .5) : wave && s > 0 ? 2.5 + sin(t * 13) * .35 : s * (.52 + sin(t * 2) * .03))
       }
       to(body.rotation, 'z', walking ? w * .07 : dance ? sin(t * 10) * .16 : 0)
@@ -369,95 +429,428 @@ function capybara(furHex = '#dd9a58') {
   }
 }
 
-// ── Ostrov s horkým pramenem ────────────────────────────────────────────────
-const R = 15.5, OVAL = .78, MID = -1.5, SIZE = 1.2, POOL = { x: -4.5, z: -4, r: 3.4 }, solid = []
-const disc = (r, mat, x, y, z) => { const m = add(scene, new THREE.CircleGeometry(r, 64).rotateX(-PI / 2), mat, x, y, z); m.material.userData.outlineParameters = { visible: false }; return m }
-disc(90, flat('#58c4dc'), 0, -.9, 0)
-const foam = disc(20.4, flat('#d8f6f7'), 0, -.88, MID)
-add(scene, new THREE.CylinderGeometry(18.2, 20, .9, 80), '#f6dca4', 0, -.95, MID, [1, 1, OVAL]).castShadow = false
-add(scene, new THREE.CylinderGeometry(16.2, 16.8, .6, 80), '#8fd06a', 0, -.3, MID, [1, 1, OVAL]).castShadow = false
-for (const [x, z, r] of [[0, 5, 2.2], [-1.4, 2.4, 1.7], [-3, .3, 1.6], [2.2, 2.6, 1.7], [4.4, .2, 1.7], [5.8, -2.4, 1.8], [6.2, -4.4, 1.9]]) disc(r, toon('#f3dfae'), x, .012 + r * .003, z)
-
-disc(POOL.r + .4, toon('#c9b79c'), POOL.x, .05, POOL.z)
-const water = disc(POOL.r, toon('#8fe3e0'), POOL.x, .12, POOL.z)
-const ripple = add(scene, new THREE.RingGeometry(.9, .96, 48).rotateX(-PI / 2), flat('#ffffff', { transparent: true }), POOL.x, .14, POOL.z)
+// ── Místnosti: společné díly ────────────────────────────────────────────────
+// Každá místnost je stejně velký ostrov. Postaví se až při prvním vstupu, za zataženým závěsem.
+const R = 15.5, OVAL = .78, MID = -1.5, SIZE = 1.2
+let at = null // místnost, která se právě staví nebo ve které hráč je
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d)
+const rod = (top, bottom, h, n = 16) => new THREE.CylinderGeometry(top, bottom, h, n)
 const stone = new THREE.IcosahedronGeometry(1, 2)
-for (let i = 0; i < 19; i++) {
-  const a = i / 19 * 2 * PI, s = .42 + (i * 7 % 5) * .05
-  add(scene, stone, ['#a9a7a4', '#bdb9b2', '#94939a'][i % 3], POOL.x + cos(a) * (POOL.r + .3), .1, POOL.z + sin(a) * (POOL.r + .3), [s * 1.25, s * .85, s]).rotation.y = i * 2
-}
-const steam = Array.from({ length: 12 }, (_, i) => {
-  const m = add(scene, ball, flat('#ffffff', { transparent: true, depthWrite: false }))
-  m.userData = { a: i * 2.4, r: .6 + i % 4 * .7, o: i / 12 }
+function disc(r, mat, x, y, z, squash = 1) {
+  const m = add(at.g, new THREE.CircleGeometry(r, 64).rotateX(-PI / 2), mat, x, y, z, [1, 1, squash])
+  m.material.userData.outlineParameters = { visible: false }
   return m
-})
-
-function tree(x, z, s, fruit) {
-  const g = group(scene, x, 0, z), leaf = fruit ? '#5cb55a' : '#f7a9c0'
-  g.scale.setScalar(s)
-  g.rotation.y = x * 3
-  add(g, new THREE.CylinderGeometry(.2, .34, 2, 12), '#96613f', 0, 1, 0)
-  for (const [a, b, c, r] of [[0, 3.2, 0, 1.3], [.95, 2.65, .3, .9], [-.9, 2.7, .35, .95], [.1, 2.6, -.8, .95]]) add(g, ball, leaf, a, b, c, [r, r * .88, r])
-  if (fruit) for (const [a, b, c] of [[.5, 3.2, 1.18], [-.55, 3.6, .98], [1.3, 2.5, 1.0], [-1.1, 2.4, 1.18], [0, 2.75, 1.25]]) add(g, ball, '#ff9a2e', a, b, c, [.17, .16, .17])
-  solid.push({ x, z, r: .9 * s })
 }
-[[-11, -6, 1.25, 1], [-8.8, -10.6, 1.35], [-1, -12, 1.2, 1], [12.9, -5.4, 1.2], [12.4, 1.2, 1.1, 1], [-12.8, 1.6, 1.15], [11.6, 5.6, .9], [-11.4, 5.8, .95, 1]].forEach(a => tree(...a))
+const path = (color, ...points) => points.forEach(([x, z, r], i) => disc(r, toon(color), x, .012 + i % 7 * .002 + r * .002, z))
 
-function lantern(x, z) {
-  const g = group(scene, x, 0, z)
-  add(g, new THREE.CylinderGeometry(.07, .09, 1.7, 10), '#7b4a32', 0, .85, 0)
-  add(g, ball, '#ffdf8c', 0, 1.95, 0, [.3, .36, .3])
-  for (const y of [1.64, 2.27]) add(g, new THREE.CylinderGeometry(.17, .17, .09, 16), '#7b4a32', 0, y, 0)
-  solid.push({ x, z, r: .5 })
-}
-[[-8.8, -.8], [-.2, -1.2], [2.6, -5.6], [9.6, -3.6], [3.2, 6.6], [-3.4, 5.6]].forEach(a => lantern(...a))
-
-{ // Lázně
-  const g = group(scene, 6.3, 0, -8.6)
-  g.scale.setScalar(1.2)
-  g.rotation.y = -.35 // natočení, ať je v pevném záběru vidět i bok
-  add(g, new THREE.BoxGeometry(5.6, 2.7, 3.6), '#fff0d2', 0, 1.35, 0)
-  for (const x of [-2.75, -.95, .95, 2.75]) add(g, new THREE.BoxGeometry(.26, 2.8, .26), '#96613f', x, 1.4, 1.78)
-  add(g, new THREE.BoxGeometry(6, .4, 4), '#96613f', 0, .12, 0)
-  add(g, new THREE.BoxGeometry(1.6, 2.1, .1), '#5f3828', 0, 1.3, 1.8)
-  for (const x of [-1.85, 1.85]) add(g, new THREE.BoxGeometry(1.1, 1, .1), '#ffd98a', x, 1.6, 1.8)
-  for (const x of [-.52, 0, .52]) add(g, new THREE.BoxGeometry(.48, .85, .06), '#3f78b5', x, 2.05, 1.95)
-  const roof = (w, h, y) => { const m = add(g, new THREE.CylinderGeometry(w * .42, w, h, 4, 1).rotateY(PI / 4), '#4f7f95', 0, y, 0, [1, 1, .74]); return m }
-  roof(4.9, 1.2, 3.25); roof(2.5, .9, 4.2)
-  const cv = Object.assign(document.createElement('canvas'), { width: 256, height: 128 }), c = cv.getContext('2d')
-  const map = new THREE.CanvasTexture(cv), font = '800 76px "Grandstander Variable", ui-rounded, sans-serif'
+function textMat(text, bg, w = 256, h = 128, size = 76) {
+  const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), c = cv.getContext('2d')
+  const map = new THREE.CanvasTexture(cv), font = `800 ${size}px "Grandstander Variable", ui-rounded, sans-serif`
   map.colorSpace = THREE.SRGBColorSpace
   const paint = () => {
-    c.fillStyle = '#fff6e6'; c.fillRect(0, 0, 256, 128)
-    c.fillStyle = '#4b2318'; c.font = font; c.textAlign = 'center'; c.fillText('LÁZNĚ', 128, 94)
+    c.fillStyle = bg; c.fillRect(0, 0, w, h)
+    c.fillStyle = '#4b2318'; c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + size * .07)
     map.needsUpdate = true
   }
   paint()
-  document.fonts.load(font, 'LÁZNĚ').then(paint, () => {}) // plátno na webové písmo samo nepočká
-  add(g, new THREE.BoxGeometry(2, 1, .14), toon('#ffffff', { map }), 0, 3.25, 2.95)
-  for (const x of [-2.2, 0, 2.2]) solid.push({ x: 6.3 + x * cos(.35), z: -8.6 + x * sin(.35), r: 2.8 })
+  document.fonts.load(font, text).then(paint, () => {}) // plátno na webové písmo samo nepočká
+  return toon('#ffffff', { map })
 }
-for (let i = 0; i < 46; i++) { // tráva a kytky
-  const a = i * 2.4, r = 5 + (i * 37 % 100) / 10.2, x = cos(a) * r, z = MID + sin(a) * r * OVAL
-  if (hypot(x - POOL.x, z - POOL.z) < 4.6 || solid.some(o => hypot(x - o.x, z - o.z) < o.r + .3)) continue
-  if (i % 3) for (const s of [-1, 0, 1]) add(scene, cone, '#6fb850', x + s * .12, .16, z, [.07, .4 - abs(s) * .1, .07]).rotation.z = -s * .4
-  else { add(scene, ball, ['#ffffff', '#ffd35c', '#ff9fb5'][i % 9 / 3], x, .16, z, [.15, .09, .15]); add(scene, ball, '#f2a02e', x, .24, z, [.06, .04, .06]) }
+
+function island(ground, sand, sea, surf) {
+  disc(90, flat(sea), 0, -.9, 0)
+  const foam = disc(20.4, flat(surf), 0, -.88, MID)
+  add(at.g, rod(18.2, 20, .9, 80), sand, 0, -.95, MID, [1, 1, OVAL]).castShadow = false
+  add(at.g, rod(16.2, 16.8, .6, 80), ground, 0, -.3, MID, [1, 1, OVAL]).castShadow = false
+  at.ticks.push(() => { const k = 1 + sin(now * 1.2) * .008; foam.scale.set(k, 1, k * OVAL) })
 }
+
+// Klikací cedulka ve světě. Kapybara dojde na [x, z] a pak se spustí run, nebo přejde do místnosti exit.
+function spot(text, x, z, label, act) {
+  const el = document.createElement('button'), s = { x, z, label, el, ...act }
+  el.type = 'button'
+  el.className = act.exit ? 'spot exit' : 'spot'
+  el.textContent = text
+  el.onclick = e => { if (e.detail) el.blur(); walkTo(new THREE.Vector3(x, 0, z)); me.goal = s } // po kliknutí myší patří Enter zase chatu
+  document.body.append(el)
+  at.spots.push(s)
+  return s
+}
+function bridge(side, exit, text) {
+  const plank = box(.86, .14, 2.3), wood = toon('#b97a4a'), dark = toon('#7b4a32')
+  for (let i = 0; i < 20; i++) add(at.g, plank, wood, side * (16 + i * .94), .03, MID)
+  for (const z of [-1.2, 1.2]) {
+    add(at.g, box(19, .1, .1), dark, side * 25, .95, MID + z)
+    for (let i = 0; i < 7; i++) add(at.g, rod(.09, .11, 2.4, 10), dark, side * (15.8 + i * 3), -.1, MID + z)
+  }
+  spot(text, side * 14.9, MID, [side * 15.1, 2.2, MID], { exit })
+}
+
+function tree(x, z, s, fruit) {
+  const g = group(at.g, x, 0, z), leaf = fruit ? '#5cb55a' : '#f7a9c0'
+  g.scale.setScalar(s)
+  g.rotation.y = x * 3
+  add(g, rod(.2, .34, 2, 12), '#96613f', 0, 1, 0)
+  for (const [a, b, c, r] of [[0, 3.2, 0, 1.3], [.95, 2.65, .3, .9], [-.9, 2.7, .35, .95], [.1, 2.6, -.8, .95]]) add(g, ball, leaf, a, b, c, [r, r * .88, r])
+  if (fruit) for (const [a, b, c] of [[.5, 3.2, 1.18], [-.55, 3.6, .98], [1.3, 2.5, 1.0], [-1.1, 2.4, 1.18], [0, 2.75, 1.25]]) add(g, ball, fruit, a, b, c, [.17, .16, .17])
+  at.solid.push({ x, z, r: .9 * s })
+}
+function lantern(x, z) {
+  const g = group(at.g, x, 0, z)
+  add(g, rod(.07, .09, 1.7, 10), '#7b4a32', 0, .85, 0)
+  add(g, ball, at.night ? flat('#ffe6a3') : '#ffdf8c', 0, 1.95, 0, [.3, .36, .3])
+  for (const y of [1.64, 2.27]) add(g, rod(.17, .17, .09), '#7b4a32', 0, y, 0)
+  at.solid.push({ x, z, r: .5 })
+}
+const YUZU = toon('#ffdc45'), ORANGE = toon('#ff9a2e'), LEAF = toon('#4f9a45')
+function crate(x, z, fruit = YUZU) {
+  const g = group(at.g, x, 0, z)
+  g.rotation.y = x
+  add(g, box(1.3, .7, 1), '#b97a4a', 0, .35, 0)
+  for (const y of [.18, .52]) add(g, box(1.36, .1, 1.06), '#96613f', 0, y, 0)
+  for (let i = 0; i < 7; i++) add(g, ball, fruit, (i % 3 - 1) * .38 + (i > 5 ? .38 : 0), i > 5 ? 1 : .78, (i / 3 | 0) * .38 - .22, [.22, .2, .22])
+  at.solid.push({ x, z, r: .8 })
+}
+function duck(parent, x, y, z, s = 1) {
+  const g = group(parent, x, y, z), yellow = toon('#ffd84a'), beak = toon('#ff8a2a')
+  g.scale.setScalar(s)
+  add(g, ball, yellow, 0, .27, 0, [.31, .25, .37])
+  add(g, cone, yellow, 0, .4, -.36, [.13, .24, .1]).rotation.x = -.8
+  add(g, ball, yellow, 0, .64, .17, [.23, .22, .22])
+  add(g, ball, beak, 0, .6, .41, [.12, .05, .12])
+  for (const i of [-1, 1]) {
+    add(g, ball, yellow, i * .29, .3, -.03, [.07, .14, .22])
+    add(g, ball, flat(INK), i * .1, .7, .355, [.032, .042, .02])
+  }
+  return g
+}
+
+// ── Místnost 1: náměstí s lázněmi ───────────────────────────────────────────
+function buildSquare() {
+  island('#8fd06a', '#f6dca4', '#58c4dc', '#d8f6f7')
+  bridge(1, 'market', 'Yuzu tržiště')
+  bridge(-1, 'beach', 'Pomerančová pláž')
+  path('#f3dfae', [0, 5, 2.2], [-1.4, 2.4, 1.7], [-3, 1, 1.6], [2.2, 2.6, 1.7], [4.4, .2, 1.7], [5.8, -2.4, 1.8], [6.2, -4.4, 1.9],
+    [-5.6, 1.6, 1.5], [-8.2, 1.3, 1.5], [-10.7, .2, 1.5], [-13.2, -1, 1.6], [7, .3, 1.5], [9.6, -.5, 1.5], [12.2, -1.2, 1.6], [14.6, -1.5, 1.4], [-15, -1.5, 1.2])
+
+  const P = at.pool
+  disc(P.r + .4, toon('#c9b79c'), P.x, .05, P.z)
+  disc(P.r, toon('#8fe3e0'), P.x, .12, P.z)
+  for (let i = 0; i < 19; i++) {
+    const a = i / 19 * 2 * PI, s = .42 + (i * 7 % 5) * .05
+    add(at.g, stone, ['#a9a7a4', '#bdb9b2', '#94939a'][i % 3], P.x + cos(a) * (P.r + .3), .1, P.z + sin(a) * (P.r + .3), [s * 1.25, s * .85, s]).rotation.y = i * 2
+  }
+  const ripple = add(at.g, new THREE.RingGeometry(.9, .96, 48).rotateX(-PI / 2), flat('#ffffff', { transparent: true }), P.x, .14, P.z)
+  const steam = Array.from({ length: 12 }, () => add(at.g, ball, flat('#ffffff', { transparent: true, depthWrite: false })))
+  at.ticks.push(() => {
+    ripple.scale.setScalar(1 + now % 3); ripple.material.opacity = .7 * (1 - now % 3 / 3)
+    steam.forEach((s, i) => {
+      const k = (now * .16 + i / 12) % 1, a = i * 2.4 + k, r = .6 + i % 4 * .7
+      s.position.set(P.x + cos(a) * r, .3 + k * 3.2, P.z + sin(a) * r)
+      s.scale.setScalar(.22 + k * .5)
+      s.material.opacity = .24 * sin(k * PI)
+    })
+  })
+
+  const FRUIT = '#ff9a2e'
+  ;[[-11, -6, 1.25, FRUIT], [-8.8, -10.6, 1.35], [-1, -12, 1.2, FRUIT], [12.9, -5.4, 1.2], [11.6, 5.6, .9], [-11.4, 5.8, .95, FRUIT]].forEach(a => tree(...a))
+  ;[[-8.8, -.8], [2.6, -5.6], [9.6, -3.6], [4.4, 6.6], [-3.4, 5.6]].forEach(a => lantern(...a))
+
+  const bath = group(at.g, 6.3, 0, -8.6)
+  bath.scale.setScalar(1.2)
+  bath.rotation.y = -.35 // natočení, ať je v pevném záběru vidět i bok
+  add(bath, box(5.6, 2.7, 3.6), '#fff0d2', 0, 1.35, 0)
+  for (const x of [-2.75, -.95, .95, 2.75]) add(bath, box(.26, 2.8, .26), '#96613f', x, 1.4, 1.78)
+  add(bath, box(6, .4, 4), '#96613f', 0, .12, 0)
+  add(bath, box(1.6, 2.1, .1), '#5f3828', 0, 1.3, 1.8)
+  for (const x of [-1.85, 1.85]) add(bath, box(1.1, 1, .1), '#ffd98a', x, 1.6, 1.8)
+  for (const x of [-.52, 0, .52]) add(bath, box(.48, .85, .06), '#3f78b5', x, 2.05, 1.95)
+  for (const [w, h, y] of [[4.9, 1.2, 3.25], [2.5, .9, 4.2]]) add(bath, rod(w * .42, w, h, 4).rotateY(PI / 4), '#4f7f95', 0, y, 0, [1, 1, .74])
+  add(bath, box(2, 1, .14), textMat('LÁZNĚ', '#fff6e6'), 0, 3.25, 2.95)
+  for (const x of [-2.2, 0, 2.2]) at.solid.push({ x: 6.3 + x * cos(.35), z: -8.6 + x * sin(.35), r: 2.8 })
+
+  // Rozcestník
+  const post = group(at.g, .9, 0, -1.2)
+  add(post, rod(.1, .13, 3, 12), '#7b4a32', 0, 1.5, 0)
+  add(post, ball, ORANGE, 0, 3.12, 0, [.2, .18, .2])
+  for (const [side, y, text] of [[1, 2.55, 'Tržiště'], [-1, 1.75, 'Pláž']]) {
+    const s = new THREE.Shape([[-1, -.34], [1, -.34], [1.45, 0], [1, .34], [-1, .34]].map(([a, b]) => new THREE.Vector2(a * side, b)))
+    add(post, new THREE.ExtrudeGeometry(s, { depth: .12, bevelEnabled: false }), '#dba873', side * .35, y, .06)
+    const t = textMat(text, '#dba873', 256, 80, 58)
+    t.userData.outlineParameters = { visible: false }
+    add(post, new THREE.PlaneGeometry(1.9, .59), t, side * .4, y, .2)
+  }
+  at.solid.push({ x: .9, z: -1.2, r: .5 })
+
+  for (let i = 0; i < 46; i++) { // tráva a kytky
+    const a = i * 2.4, r = 5 + (i * 37 % 100) / 10.2, x = cos(a) * r, z = MID + sin(a) * r * OVAL
+    if (hypot(x - P.x, z - P.z) < 4.6 || abs(x) > 12.5 || at.solid.some(o => hypot(x - o.x, z - o.z) < o.r + .3)) continue
+    if (i % 3) for (const s of [-1, 0, 1]) add(at.g, cone, '#6fb850', x + s * .12, .16, z, [.07, .4 - abs(s) * .1, .07]).rotation.z = -s * .4
+    else { add(at.g, ball, ['#ffffff', '#ffd35c', '#ff9fb5'][i % 9 / 3], x, .16, z, [.15, .09, .15]); add(at.g, ball, '#f2a02e', x, .24, z, [.06, .04, .06]) }
+  }
+
+  actor('Bubla', 7.6, 2.8, { body: 'blue', hat: 'straw', fur: '#c98a50' })
+  actor('Žvejk', 7, -3.6, { body: 'purple', face: 'glasses', fur: '#d79a62' })
+  actor('Mandarína', -5.6, -4.6, { hat: 'tangerine', fur: '#e2a566', still: true })
+  actor('Pan Klídek', -3.2, -3.4, { hat: 'towel', fur: '#b87c4a', still: true })
+  const granny = actor('Babička Yuzu', 3.1, 4.5, { hat: 'flower', face: 'glasses', body: 'yellow', fur: '#c79468', still: true, turn: -.7 })
+  if (!save.gift) {
+    const s = spot('Uvítací dárek', 1.7, 4.9, [3.1, 3.7, 4.5], { run() {
+      save.gift = true
+      owned.add('tangerine')
+      outfit.hat = 'tangerine'
+      dress()
+      earn(10)
+      say(granny, 'Vítej! Tady máš mandarinku na hlavu a 10 yuzu na tržiště.')
+      emote(me, 'dance')
+      s.el.remove()
+      at.spots.splice(at.spots.indexOf(s), 1)
+    } })
+  }
+}
+
+// ── Místnost 2: Yuzu tržiště ────────────────────────────────────────────────
+function stall(x, z, turn, stripe, text, slot, goods) {
+  const g = group(at.g, x, 0, z), wood = toon('#b97a4a'), dark = toon('#7b4a32'), colors = [toon(stripe), toon('#fff6e6')]
+  g.rotation.y = turn
+  add(g, box(3.8, 1.05, 1.1), wood, 0, .52, 0)
+  for (const y of [.25, .7]) add(g, box(3.86, .08, 1.16), dark, 0, y, 0)
+  add(g, box(4.1, .16, 1.4), '#dba873', 0, 1.12, 0)
+  for (const a of [-1.9, 1.9]) for (const [b, h] of [[-.95, 3.3], [.6, 2.75]]) add(g, rod(.08, .08, h, 10), dark, a, h / 2, b)
+  const roof = group(g, 0, 3.15, -.15)
+  roof.rotation.x = .34
+  for (let i = 0; i < 8; i++) {
+    add(roof, box(.55, .1, 2.4), colors[i % 2], -1.925 + i * .55, 0, 0)
+    add(roof, rod(.275, .275, .1, 20), colors[i % 2], -1.925 + i * .55, 0, 1.2)
+  }
+  goods(g)
+  for (const a of [-1.5, 0, 1.5]) at.solid.push({ x: x + a * cos(turn), z: z - a * sin(turn), r: 1.15 })
+  spot(text, x + sin(turn) * 2.1, z + cos(turn) * 2.1, [x, 4.6, z], { run: () => openBag(slot) })
+}
+function garland(...points) { // lampiony na provázku mezi body [x, y, z]
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)))
+  add(at.g, new THREE.TubeGeometry(curve, 40, .03, 6), flat('#4b2318'))
+  const glow = ['#ffe6a3', '#ffb36b', '#ffd0dc'].map(c => { const m = flat(c); m.userData.outlineParameters = { visible: true }; return m })
+  for (let i = 1; i < 10; i++) { const p = curve.getPoint(i / 10); add(at.g, ball, glow[i % 3], p.x, p.y - .27, p.z, [.22, .26, .22]) }
+}
+function buildMarket() {
+  island('#86b573', '#e6c795', '#4a6fa8', '#a9c4e6')
+  bridge(-1, 'square', 'Náměstí')
+  disc(12.6, toon('#ecd2a4'), 0, .02, MID, OVAL)
+  for (const [r, n] of [[4, 11], [7, 19], [10, 27]]) for (let i = 0; i < n; i++) { // dlažba
+    const a = i / n * 2 * PI
+    disc(.62, toon(i % 2 ? '#dfc091' : '#d9b685'), cos(a) * r, .03 + i % 5 * .001, MID + 1 + sin(a) * r * OVAL, .8)
+  }
+  path('#ecd2a4', [-12.2, -1.5, 1.8], [-14.4, -1.5, 1.5])
+
+  stall(-7.4, -6.2, .4, '#ff9a4d', 'Klobouky a brýle', 'hat', g => {
+    add(g, rod(.42, .44, .05, 32), '#f0cd7c', -1.2, 1.23, .1); add(g, rod(.2, .25, .24, 24), '#f0cd7c', -1.2, 1.36, .1)
+    add(g, new THREE.SphereGeometry(1, 24, 12, 0, 2 * PI, 0, PI / 2), '#3f8f8a', 0, 1.24, .1, [.34, .36, .34]); add(g, ball, '#fff1d6', 0, 1.64, .1, [.1, .1, .1])
+    add(g, rod(.3, .26, .2, 24), '#ffcb3d', 1.2, 1.32, .1)
+    for (let i = 0; i < 6; i++) add(g, cone, '#ffcb3d', 1.2 + sin(i * PI / 3) * .24, 1.5, .1 + cos(i * PI / 3) * .24, [.08, .2, .08])
+  })
+  stall(0, -8.4, 0, '#6fc3c0', 'Oblečení', 'body', g => {
+    Object.values(HOODIES).forEach((c, i) => { for (let j = 0; j < 2 + i % 2; j++) add(g, box(.6, .15, .7), c, -1.5 + i * .75, 1.29 + j * .17, .1) })
+  })
+  stall(7.4, -6.2, -.4, '#f58fa6', 'Mazlíčci', 'pet', g => { for (const [x, s] of [[-1.2, .8], [0, 1], [1.2, .8]]) duck(g, x, 1.2, .1, s) })
+
+  // Kašna s plovoucím yuzu
+  add(at.g, rod(1.75, 1.9, .6, 40), '#a9a7a4', 0, .3, 1.6)
+  add(at.g, new THREE.TorusGeometry(1.7, .17, 12, 48).rotateX(PI / 2), '#bdb9b2', 0, .62, 1.6)
+  disc(1.6, toon('#8fd9e3'), 0, .63, 1.6)
+  const floating = [[-.7, .3], [.5, .7], [.2, -.6], [.9, -.2], [-.4, -.9]].map(([x, z]) => add(at.g, ball, YUZU, x, .7, 1.6 + z, [.24, .22, .24]))
+  at.ticks.push(() => floating.forEach((m, i) => { m.position.y = .7 + sin(now * 1.6 + i * 1.7) * .05 }))
+  at.solid.push({ x: 0, z: 1.6, r: 1.8 })
+
+  for (const x of [-10.6, 10.6]) { add(at.g, rod(.1, .13, 4, 12), '#7b4a32', x, 2, 4); at.solid.push({ x, z: 4, r: .4 }) }
+  garland([-10.6, 3.9, 4], [-5, 3.1, 4], [0, 2.9, 4], [5, 3.1, 4], [10.6, 3.9, 4])
+  garland([-10.6, 3.9, 4], [-7.6, 3.2, -1], [-3.7, 4, -7.6])
+  garland([10.6, 3.9, 4], [7.6, 3.2, -1], [3.7, 4, -7.6])
+  ;[[-12.6, -6, 1.15, '#ffdc45'], [12.6, -5.6, 1.15, '#ffdc45'], [-4.6, -11.6, 1.2, '#ffdc45'], [4.8, -11.6, 1.25, '#ffdc45']].forEach(a => tree(...a))
+  ;[[-6.4, 6.4], [6.4, 6.4], [13.2, 0]].forEach(a => lantern(...a))
+  ;[[-10.9, -4.2], [4.3, -4.9], [-3.5, -4.9]].forEach(a => crate(...a))
+
+  actor('Slamka', -4.6, -6.6, { hat: 'straw', body: 'green', fur: '#cf9258', still: true, turn: .1 })
+  actor('Nitka', 3, -7.6, { face: 'glasses', body: 'red', fur: '#e2a566', still: true, turn: -.2 })
+  actor('Kačka', 10.3, -5, { hat: 'flower', body: 'blue', pet: 'duck', fur: '#b87c4a', still: true, turn: -.5 })
+  actor('Loudal', -3, 4, { hat: 'beanie', body: 'purple', fur: '#c98a50' })
+  actor('Drobek', 5, 1, { hat: 'tangerine', fur: '#dba06a' })
+}
+
+// ── Místnost 3: Pomerančová pláž ────────────────────────────────────────────
+function palm(x, z, s, lean) {
+  const g = group(at.g, x, 0, z), V = (a, b, c) => new THREE.Vector3(a, b, c)
+  g.scale.setScalar(s)
+  add(g, tube([V(0, 0, 0), V(lean * .25, 1.4, 0), V(lean * .7, 2.8, 0), V(lean * 1.3, 4.1, 0)], .2), '#b07a4c')
+  const top = group(g, lean * 1.3, 4.1, 0)
+  for (let i = 0; i < 8; i++) {
+    const arm = group(top)
+    arm.rotation.y = i / 8 * 2 * PI + .2
+    add(arm, ball, i % 2 ? '#4fae5c' : '#63c069', 0, .02, 1.05, [.36, .08, 1.15]).rotation.x = .38
+  }
+  for (const i of [0, 1, 2]) add(top, ball, ORANGE, cos(i * 2.1 + 1) * .3, -.22, sin(i * 2.1 + 1) * .3, [.23, .22, .23])
+  at.solid.push({ x, z, r: .5 })
+}
+function sliceMat() { // plátek pomeranče na slunečník
+  const cv = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), c = cv.getContext('2d')
+  const circle = (r, color) => { c.fillStyle = color; c.beginPath(); c.arc(128, 128, r, 0, 2 * PI); c.fill() }
+  circle(128, '#ff9a2e'); circle(110, '#fff1d6')
+  c.fillStyle = '#ffb14a'; c.strokeStyle = '#ffb14a'; c.lineWidth = 8; c.lineJoin = 'round'
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * 2 * PI, w = .24
+    c.beginPath(); c.moveTo(128 + cos(a) * 20, 128 + sin(a) * 20); c.arc(128, 128, 94, a - w, a + w); c.closePath(); c.fill(); c.stroke()
+  }
+  const map = new THREE.CanvasTexture(cv)
+  map.colorSpace = THREE.SRGBColorSpace
+  return toon('#ffffff', { map })
+}
+function parasol(x, z) {
+  const g = group(at.g, x, 0, z), top = new THREE.CircleGeometry(2, 48).rotateX(-PI / 2), p = top.attributes.position
+  for (let i = 0; i < p.count; i++) p.setY(i, .55 * (1 - hypot(p.getX(i), p.getZ(i)) / 2))
+  top.computeVertexNormals()
+  add(g, rod(.07, .07, 3.4, 10), '#fff6e6', 0, 1.7, 0)
+  const lid = group(g, 0, 3.2, 0)
+  lid.rotation.x = .25
+  add(lid, top, sliceMat())
+  add(lid, new THREE.TorusGeometry(2, .07, 8, 48).rotateX(PI / 2), ORANGE)
+  at.solid.push({ x, z, r: .3 })
+}
+function buildBeach() {
+  island('#fbe0a6', '#edc58a', '#4fcbd6', '#e6fbf8')
+  bridge(1, 'square', 'Náměstí')
+  disc(15.2, toon('#fdeabd'), 0, .015, MID + .3, .72)
+  disc(4.6, toon('#8fd06a'), -9, .02, -9.6, .5); disc(5.4, toon('#8fd06a'), 5, .021, -11, .4)
+  ;[[-12.4, -5.4, 1.05, -.6], [-6.2, -10.4, 1.15, .5], [3.6, -11.6, 1.1, -.5], [12.4, -6.4, 1.05, .6]].forEach(a => palm(...a))
+
+  // Táborák
+  const F = { x: -8.2, z: -2.4 }
+  disc(1.5, toon('#c9a46c'), F.x, .03, F.z)
+  for (let i = 0; i < 9; i++) add(at.g, stone, '#a9a7a4', F.x + cos(i * .698) * 1, .12, F.z + sin(i * .698) * 1, [.26, .2, .24])
+  for (const a of [0, 1.05, 2.1]) add(at.g, rod(.11, .11, 1.3, 10), '#7b4a32', F.x, .2, F.z).rotation.set(PI / 2, 0, a, 'YXZ')
+  const flames = [['#ff7a2e', .5, 1.5], ['#ffb03a', .36, 1.1], ['#ffe27a', .2, .7]].map(([c, r, h]) => add(at.g, cone, flat(c), F.x, .2 + h / 2, F.z + .5 - r, [r, h, r]))
+  at.ticks.push(() => flames.forEach((m, i) => { const k = 1 + sin(now * 9 + i * 2) * .12; m.scale.y = [1.5, 1.1, .7][i] * k; m.position.y = .2 + m.scale.y / 2 }))
+  at.solid.push({ ...F, r: 1.1 })
+  const logs = [{ x: F.x, z: F.z - 2.5, y: .36, turn: 0 }, { x: F.x - 2.5, z: F.z + .1, y: .36, turn: PI / 2 }, { x: F.x + 2.5, z: F.z + .1, y: .36, turn: -PI / 2 }]
+  for (const s of logs) {
+    const m = add(at.g, rod(.32, .32, 1.9, 18), '#96613f', s.x, .3, s.z)
+    m.rotation.set(0, s.turn, PI / 2, 'YXZ')
+    at.solid.push({ x: s.x, z: s.z, r: .6 })
+  }
+  spot('Sednout k ohni', F.x + 2.5, F.z + 1.6, [F.x + 2.5, 1.5, F.z], { run: () => sitDown(logs) })
+
+  // Lehátka pod plátkem pomeranče
+  const beds = [{ x: 6.6, z: -5, y: .32, turn: -.12, lean: -.75 }, { x: 9.8, z: -4.6, y: .32, turn: -.12, lean: -.75 }]
+  beds.forEach((s, i) => {
+    const g = group(at.g, s.x, 0, s.z), soft = toon(i ? '#6fc3c0' : '#f58fa6')
+    g.rotation.y = s.turn
+    add(g, box(1.5, .14, 2.3), '#dba873', 0, .38, .55)
+    add(g, box(1.36, .14, 2.2), soft, 0, .5, .55)
+    const rest = group(g, 0, .45, -.55)
+    rest.rotation.x = -.75
+    add(rest, box(1.5, 1.7, .14), '#dba873', 0, .8, -.08); add(rest, box(1.36, 1.6, .14), soft, 0, .8, .04)
+    for (const a of [-.6, .6]) for (const b of [-.3, 1.5]) add(g, box(.12, .4, .12), '#96613f', a, .2, b)
+    at.solid.push({ x: s.x, z: s.z + .3, r: .95 })
+  })
+  parasol(8.2, -7.2)
+  spot('Lehnout si', 6.4, -2.2, [6.4, 2.1, -5], { run: () => sitDown(beds) })
+
+  for (const [x, z, c, r] of [[-1.9, -8.8, '#ff9a4d', .12], [-.7, -9.1, '#6fc3c0', -.08]]) { // surfy
+    const g = group(at.g, x, 0, z)
+    g.rotation.z = r
+    add(g, ball, c, 0, 1.5, 0, [.48, 1.65, .1]); add(g, ball, '#fff6e6', 0, 1.5, .05, [.1, 1.5, .07])
+    at.solid.push({ x, z, r: .5 })
+  }
+  for (const [x, y, z, r] of [[11.2, .3, 4.4, .5], [12.2, .22, 4.8, .36], [11.2, .85, 4.4, .3]]) add(at.g, rod(r * .8, r, r * 1.3, 20), '#eec07e', x, y, z) // hrad z písku
+  add(at.g, cone, '#ef5f59', 11.2, 1.25, 4.4, [.1, .35, .1])
+  at.solid.push({ x: 11.6, z: 4.6, r: .9 })
+  for (const [x, z, c] of [[-12, 3.4, '#ff9fb5'], [-10, 6.2, '#fff6e6'], [9, 7, '#ffb36b'], [3, 8.7, '#ff9fb5'], [-4.6, 8.4, '#ffb36b']])
+    for (let i = 0; i < 5; i++) add(at.g, ball, c, x + cos(i * 1.257) * .15, .07, z + sin(i * 1.257) * .15, [.14, .07, .14]) // mušle
+
+  crate(-1.9, -4.4); crate(2.2, -4.8, ORANGE)
+  const captain = actor('Kapitán Citron', .2, -4.6, { hat: 'straw', face: 'shades', body: 'yellow', fur: '#c98a50', still: true })
+  spot('Hrát chytání yuzu', .2, -2.4, [.2, 3.7, -4.6], { run: () => startRound(captain) })
+  Object.assign(actor('Uhlík', 0, 0, { hat: 'beanie', body: 'red', fur: '#b87c4a', still: true }), { seat: logs[0] })
+  Object.assign(actor('Vlnka', 0, 0, { hat: 'flower', body: 'swim', fur: '#e2a566', still: true }), { seat: logs[1] })
+  Object.assign(actor('Lenoch', 0, 0, { face: 'shades', body: 'swim', fur: '#d79a62', still: true }), { seat: beds[1] })
+  actor('Mušle', 5, 2, { body: 'swim', hat: 'straw', pet: 'duck', fur: '#cf9258' })
+}
+
+const rooms = {
+  square: { name: 'Náměstí', build: buildSquare, pool: { x: -4.5, z: -4, r: 3.4 }, sky: '#9fdcea', sun: ['#fff4de', 1.6], fill: ['#ffffff', '#ffe2bd', 1.6],
+    lines: ['Pohoda.', 'Jdeš do vody?', 'Hezky ti to sluší!', 'Mňam, mandarinka.', 'Dneska nikam nespěchám.', 'Ta voda je akorát.'] },
+  market: { name: 'Yuzu tržiště', build: buildMarket, night: true, sky: '#6d6bb0', sun: ['#ffc190', 1.35], fill: ['#cfc4ff', '#ffb98a', 1.55],
+    lines: ['Čerstvé yuzu!', 'Tahle čepice ti padne.', 'Ty lampiony miluju.', 'Šetřím na korunu.', 'Kačenky dnes jdou na odbyt.', 'Jen se dívám.'] },
+  beach: { name: 'Pomerančová pláž', build: buildBeach, sky: '#ffd9a0', sun: ['#fff0cc', 1.75], fill: ['#fffaf0', '#ffd39a', 1.6],
+    lines: ['Ten oheň krásně hřeje.', 'Písek mám úplně všude.', 'Zahraj si s kapitánem!', 'Slyšíš ty vlny?', 'Ještě pět minut…', 'Mandarinky jsou za pět yuzu.'] },
+}
+function enter(id) {
+  if (at) at.g.visible = false
+  at = rooms[id]
+  if (!at.g) { Object.assign(at, { id, g: group(scene), solid: [], spots: [], ticks: [] }); at.build() }
+  at.g.visible = true
+  scene.background.set(at.sky)
+  sun.color.set(at.sun[0]); sun.intensity = at.sun[1]
+  hemi.color.set(at.fill[0]); hemi.groundColor.set(at.fill[1]); hemi.intensity = at.fill[2]
+  if (me) { me.room = at; at.g.add(me.root, me.pet) }
+  for (const a of actors) a.el.hidden = a.room !== at
+  for (const r of Object.values(rooms)) for (const s of r.spots ?? []) s.el.hidden = r !== at
+  placeSpots()
+}
+let moving = false
+function go(id) { // zatáhnout závěs, přejít, rozhrnout
+  if (moving) return
+  moving = true
+  endRound()
+  const from = at.id, curtain = $('curtain')
+  me.target = me.goal = null
+  curtain.lastElementChild.textContent = rooms[id].name
+  curtain.classList.add('shut')
+  setTimeout(() => {
+    enter(id)
+    const door = at.spots.find(s => s.exit === from), side = sign(door.x)
+    me.p.set(door.x - side * 2.4, 0, door.z)
+    me.pet.position.set(door.x - side * 1.4, 0, door.z + .6)
+    me.root.rotation.y = -side * PI / 2
+    me.target = me.goal = aim = null
+    setTimeout(() => { curtain.classList.remove('shut'); moving = false }, 300)
+  }, 480)
+}
+
+// ── Uložená hra ─────────────────────────────────────────────────────────────
+// ponytail: jen localStorage, dá se podvádět; peníze a nákupy patří na server, až bude multiplayer.
+const store = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch {} } // soukromý režim: jen se neuloží
+const load = key => { try { return JSON.parse(localStorage.getItem(key)) ?? {} } catch { return {} } }
+const outfit = { hat: 'none', face: 'none', body: 'red', pet: 'none' }, save = { yuzu: 0, gift: false }, owned = new Set(['none', 'red'])
+{ // neznámé nebo poškozené hodnoty se ignorují
+  const worn = load('capyland-outfit'), old = load('capyland-save')
+  for (const slot in outfit) if (Object.hasOwn(ITEMS[slot], worn[slot])) owned.add(outfit[slot] = worn[slot])
+  for (const slot in ITEMS) for (const id in ITEMS[slot]) if (Array.isArray(old.owned) && old.owned.includes(id)) owned.add(id)
+  if (Number.isSafeInteger(old.yuzu) && old.yuzu > 0) save.yuzu = old.yuzu
+  save.gift = old.gift === true
+}
+const $ = id => document.getElementById(id)
+const persist = () => store('capyland-save', { ...save, owned: [...owned] })
+const showPurse = () => document.querySelectorAll('.purse b').forEach(b => { b.textContent = save.yuzu })
+function earn(n) { save.yuzu += n; persist(); showPurse() }
+function dress() { me.wear(outfit); store('capyland-outfit', outfit) }
 
 // ── Postavy ─────────────────────────────────────────────────────────────────
 const actors = []
-function actor(name, x, z, { fur, hat = 'none', face = 'none', body = 'none', npc = true } = {}) {
+let now = 0, me = null
+function actor(name, x, z, { fur, hat = 'none', face = 'none', body = 'none', pet = 'none', npc = true, still = false, turn = 0 } = {}) {
   const c = capybara(fur), el = document.createElement('div')
   el.className = npc ? 'tag' : 'tag mine'
   el.append(document.createElement('p'), document.createElement('b'))
   el.firstChild.hidden = true
   el.lastChild.textContent = name
   document.body.append(el)
-  c.wear({ hat, face, body })
+  c.wear({ hat, face, body, pet })
   c.root.position.set(x, 0, z)
+  c.root.rotation.set(0, turn, 0, 'YXZ')
   c.root.scale.setScalar(SIZE)
-  scene.add(c.root)
-  const a = { ...c, p: c.root.position, el, npc, target: null, wait: 1 + random() * 4, emote: null, until: 0, quiet: 0, stuck: 0 }
+  c.pet.position.set(x + 1, 0, z + .5)
+  at.g.add(c.root, c.pet)
+  const a = { ...c, p: c.root.position, el, npc, still, room: at, seat: null, target: null, wait: 1 + random() * 4, emote: null, until: 0, quiet: 0, stuck: 0 }
   actors.push(a)
   return a
 }
@@ -468,7 +861,7 @@ function say(a, text) { // textContent, ne innerHTML – zprávy píšou lidé
 }
 const emote = (a, kind) => { a.emote = kind; a.until = now + 2.6; a.target = null }
 function free(v) { // vytlačí bod z překážek a zpátky na ostrov
-  for (const o of solid) {
+  for (const o of at.solid) {
     const d = hypot(v.x - o.x, v.z - o.z), r = o.r + .45
     if (d < r) { v.x = o.x + (v.x - o.x) / (d || 1) * r; v.z = o.z + (v.z - o.z) / (d || 1) * r }
   }
@@ -476,23 +869,18 @@ function free(v) { // vytlačí bod z překážek a zpátky na ostrov
   if (d > 1) { v.x /= d; v.z = MID + (v.z - MID) / d }
   return v
 }
+function walkTo(point) {
+  if (moving) return
+  me.target = free(point)
+  me.goal = me.emote = null
+  marker.position.set(point.x, .16, point.z)
+}
+function sitDown(seats) { me.seat = seats.find(s => !actors.some(a => a.seat === s)) ?? null }
 
-let now = 0
-const outfit = { hat: 'none', face: 'none', body: 'red' }
-try { // uložené oblečení; neznámé nebo poškozené hodnoty se ignorují
-  const saved = JSON.parse(localStorage.getItem('capyland-outfit')) ?? {}
-  for (const slot in outfit) if (Object.hasOwn(ITEMS[slot], saved[slot])) outfit[slot] = saved[slot]
-} catch {}
-const me = actor('Ty', 0, 4.5, { npc: false, ...outfit })
-actor('Bubla', 3.4, 1.4, { body: 'blue', hat: 'straw', fur: '#c98a50' })
-actor('Mandarína', -5.6, -4.6, { hat: 'tangerine', fur: '#e2a566' }).bather = true
-actor('Pan Klídek', -3.2, -3.4, { hat: 'towel', fur: '#b87c4a' }).bather = true
-actor('Žvejk', 7, -3.6, { body: 'purple', face: 'glasses', fur: '#d79a62' })
-const LINES = ['Pohoda.', 'Jdeš do vody?', 'Hezká mikina!', 'Mňam, mandarinka.', 'Dneska nikam nespěchám.', 'Ta voda je akorát.']
-
+// ── Ovládání ────────────────────────────────────────────────────────────────
 const keys = new Set(), marker = add(scene, new THREE.RingGeometry(.28, .38, 32).rotateX(-PI / 2), flat('#ffffff', { transparent: true }), 0, .16, 0)
 marker.visible = false
-const $ = id => document.getElementById(id), input = document.querySelector('input'), bag = $('bag')
+const input = document.querySelector('input'), bag = $('bag')
 const typing = () => document.activeElement === input
 const DIR = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }
 addEventListener('keydown', e => {
@@ -510,15 +898,16 @@ function ground(e) { // bod na zemi pod kurzorem
   return pick.ray.intersectPlane(floor, new THREE.Vector3())
 }
 let aim = null // kam ukazuje myš; stojící kapybara se tam dívá
-renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') aim = ground(e) })
+renderer.domElement.addEventListener('pointermove', e => {
+  const hit = ground(e)
+  if (e.pointerType === 'mouse') aim = hit
+  if (round && e.buttons && hit) walkTo(hit) // v minihře stačí držet a táhnout
+})
 renderer.domElement.addEventListener('pointerdown', e => {
   input.blur()
   const hit = ground(e)
-  if (!me.target && pick.intersectObject(me.root).length) return openBag() // klik na sebe, jen když stojí
-  if (!hit) return
-  me.target = free(hit)
-  me.emote = null
-  marker.position.set(hit.x, .16, hit.z)
+  if (!me.target && !round && pick.intersectObject(me.root).length) return openBag() // klik na sebe, jen když stojí
+  if (hit) walkTo(hit)
 })
 document.querySelector('form').addEventListener('submit', e => {
   e.preventDefault()
@@ -529,111 +918,253 @@ document.querySelector('form').addEventListener('submit', e => {
 $('wave').onclick = () => emote(me, 'wave')
 $('dance').onclick = () => emote(me, 'dance')
 
-// ── Inventář ────────────────────────────────────────────────────────────────
-let drawPreview
-function buildBag() { // až při prvním otevření: vlastní malé plátno s kopií kapybary
+// ── Minihra: chytání yuzu ───────────────────────────────────────────────────
+const FALL = 1.35, SHADE = flat('#4b2318', { transparent: true, opacity: .28 })
+let round = null
+function startRound(host) {
+  if (round) return
+  round = { host, left: 30, next: .6, caught: 0, drops: [] }
+  document.body.classList.add('playing')
+  for (const a of actors) a.quiet = 0
+  say(host, 'Chytej! Yuzu je za jedno, mandarinka za pět.')
+}
+function endRound() {
+  if (!round) return
+  for (const d of round.drops) at.g.remove(d.fruit, d.shade)
+  say(round.host, round.caught ? `Konec! Domů si neseš ${round.caught} yuzu.` : 'Konec! Zkus to znovu, sleduj stíny na písku.')
+  round = null
+  document.body.classList.remove('playing')
+}
+function drop() {
+  const a = random() * 2 * PI, r = random() ** .5, big = random() < .12, x = cos(a) * r * 9, z = 3.6 + sin(a) * r * 4
+  const fruit = group(at.g, x, 12, z), s = big ? .46 : .34
+  add(fruit, ball, big ? ORANGE : YUZU, 0, 0, 0, [s, s * .9, s])
+  add(fruit, ball, LEAF, .1, s * .95, 0, [.16, .04, .09]).rotation.z = .4
+  round.drops.push({ x, z, fruit, worth: big ? 5 : 1, age: 0, shade: add(at.g, new THREE.CircleGeometry(.6, 24).rotateX(-PI / 2), SHADE, x, .06, z) })
+}
+function playRound(dt) {
+  round.left -= dt; round.next -= dt
+  if (round.next <= 0 && round.left > FALL) { round.next = .34 + round.left * .012; drop() } // postupně zrychluje, poslední stihne dopadnout
+  round.drops = round.drops.filter(d => {
+    d.age += dt
+    const k = min(1, d.age / FALL), y = .36 + 11 * (1 - k * k)
+    d.fruit.position.y = y
+    d.fruit.rotation.z = (1 - k) * 5
+    d.shade.scale.setScalar(.3 + .7 * k)
+    const caught = y < 2.6 && hypot(d.x - me.p.x, d.z - me.p.z) < 1.2
+    if (caught) { round.caught += d.worth; earn(d.worth); pop(d) }
+    if (!caught && d.age < FALL + 1.6) return true // na písku chvíli počká
+    at.g.remove(d.fruit, d.shade)
+  })
+  $('time').textContent = `${max(0, Math.ceil(round.left))} s`
+  $('caught').textContent = round.caught
+  if (round.left <= 0) endRound()
+}
+function pop({ x, z, worth }) { // vyskočí „+1“
+  const el = document.createElement('div')
+  el.className = 'pop'
+  el.textContent = `+${worth}`
+  toScreen(el, x, 2.6, z)
+  el.onanimationend = () => el.remove()
+  setTimeout(() => el.remove(), 900) // při vypnutých animacích žádná událost nepřijde
+  document.body.append(el)
+}
+
+// ── Šatna a obchod ──────────────────────────────────────────────────────────
+let stand = null, shopping = false, trying = null // trying = [slot, id] věci, kterou si kapybara v obchodě zkouší
+function buildStand() { // až při prvním otevření: vlastní malé plátno s kopií kapybary
   const r = new THREE.WebGLRenderer({ canvas: $('preview'), antialias: true, alpha: true })
   r.setPixelRatio(min(devicePixelRatio, 2))
   const fx = new OutlineEffect(r, { defaultThickness: .004, defaultColor: new THREE.Color('#4b2318').toArray() })
   fx.autoClear = true // OutlineEffect si ho sám nenastaví a plátno bez pozadí by se nemazalo
-  const stage = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 30), c = capybara()
-  stage.add(c.root, sun.clone(), new THREE.HemisphereLight('#ffffff', '#ffe2bd', 1.6))
-  const shoot = (w, h, y, far) => {
+  const stage = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 30), c = capybara(), light = sun.clone()
+  light.color.set('#fff4de'); light.intensity = 1.6 // nezávisle na denní době v místnosti
+  stage.add(c.root, c.pet, light, new THREE.HemisphereLight('#ffffff', '#ffe2bd', 1.6))
+  const shoot = (w, h, y, far, x = 0) => {
     r.setSize(w, h, false)
     cam.aspect = w / h; cam.updateProjectionMatrix()
-    cam.position.set(0, y + far * .12, far); cam.lookAt(0, y, 0)
+    cam.position.set(x, y + far * .12, far); cam.lookAt(x, y, 0)
     fx.render(stage, cam)
   }
-  c.animate(1, 0, false)
+  c.animate(1, 0)
   c.root.rotation.y = -.35
+  c.pet.position.set(.62, 0, .7); c.pet.rotation.y = -.5
+  c.pet.scale.setScalar(1 / SIZE) // kapybara tu není zvětšená jako ve světě
+  const thumbs = {}, FRAME = { body: [.93, 4.6], pet: [.62, 3.1, .62] }
+  for (const slot in ITEMS) for (const id in ITEMS[slot]) {
+    c.wear({ hat: 'none', face: 'none', body: 'none', pet: 'none', [slot]: id })
+    c.animate(0, 0)
+    c.root.visible = slot !== 'pet' || id === 'none'
+    shoot(78, 78, ...FRAME[slot] ?? [1.8, 4])
+    thumbs[slot + id] = r.domElement.toDataURL()
+  }
+  c.root.visible = true
+  let x = 0
+  $('preview').onpointerdown = e => { x = e.clientX; e.target.setPointerCapture(e.pointerId) }
+  $('preview').onpointermove = e => { if (e.buttons) { c.root.rotation.y += (e.clientX - x) * .012; x = e.clientX } }
+  return { c, thumbs, draw(dt) {
+    c.animate(dt, now)
+    shoot($('preview').clientWidth, $('preview').clientHeight, 1.2, 7.1)
+  } }
+}
+const YUZU_ICON = '<svg class="yuzu" aria-hidden="true"><use href="#yuzu"/></svg>'
+function fillShelves() {
+  $('slots').replaceChildren()
   for (const slot in ITEMS) {
+    const ids = Object.keys(ITEMS[slot]).filter(id => shopping ? PRICE[id] : owned.has(id))
+    if (!shopping && ids.length < 2) continue // jen „Nic“
     const h = document.createElement('h3'), grid = document.createElement('div')
     h.textContent = SLOTS[slot]
+    h.id = 'slot-' + slot
     grid.className = 'items'
-    for (const id in ITEMS[slot]) {
-      c.wear({ hat: 'none', face: 'none', body: 'none', [slot]: id })
-      c.animate(0, 0, false)
-      slot === 'body' ? shoot(78, 78, .93, 4.6) : shoot(78, 78, 1.8, 4)
-      const b = document.createElement('button'), img = new Image()
-      img.src = r.domElement.toDataURL(); img.alt = ''
+    for (const id of ids) {
+      const b = document.createElement('button'), img = new Image(), tag = document.createElement('span')
       b.type = 'button'
-      const tag = document.createElement('span')
+      img.src = stand.thumbs[slot + id]; img.alt = ''
       tag.textContent = ITEMS[slot][id]
       b.append(img, tag)
-      b.setAttribute('aria-pressed', outfit[slot] === id)
+      if (shopping) {
+        const price = document.createElement('small')
+        if (owned.has(id)) price.textContent = 'Máš'
+        else price.innerHTML = YUZU_ICON + PRICE[id]
+        b.append(price)
+      }
+      b.setAttribute('aria-pressed', shopping ? trying?.[1] === id : outfit[slot] === id)
       b.onclick = () => {
-        outfit[slot] = id
-        me.wear(outfit); c.wear(outfit)
-        for (const other of grid.children) other.setAttribute('aria-pressed', other === b)
-        try { localStorage.setItem('capyland-outfit', JSON.stringify(outfit)) } catch {} // soukromý režim: jen se neuloží
+        if (shopping) { trying = [slot, id]; stand.c.wear({ ...outfit, [slot]: id }) }
+        else { outfit[slot] = id; dress(); stand.c.wear(outfit) }
+        for (const other of (shopping ? $('slots') : grid).querySelectorAll('button')) other.setAttribute('aria-pressed', other === b)
+        offer()
       }
       grid.append(b)
     }
     $('slots').append(h, grid)
   }
-  c.wear(outfit)
-  let x = 0
-  $('preview').onpointerdown = e => { x = e.clientX; e.target.setPointerCapture(e.pointerId) }
-  $('preview').onpointermove = e => { if (e.buttons) { c.root.rotation.y += (e.clientX - x) * .012; x = e.clientX } }
-  drawPreview = dt => {
-    c.animate(dt, now, false)
-    shoot($('preview').clientWidth, $('preview').clientHeight, 1.2, 7.1)
+  if (!shopping) {
+    const p = document.createElement('p')
+    p.textContent = 'Další věci koupíš na Yuzu tržišti.'
+    $('slots').append(p)
   }
 }
-function openBag() {
-  if (!drawPreview) buildBag()
+function offer(message) { // co je pod zrcadlem
+  const id = trying?.[1], missing = id ? PRICE[id] - save.yuzu : 0, buyable = shopping && id && !owned.has(id)
+  $('buy').hidden = !buyable
+  $('buy').disabled = missing > 0
+  if (buyable) $('buy').textContent = `Koupit za ${PRICE[id]} yuzu`
+  $('note').textContent = message ?? (!shopping ? 'Tažením kapybaru otočíš' : !id ? 'Vyber si věc a vyzkoušej si ji.' : !buyable ? 'Tohle už máš v šatně.'
+    : missing > 0 ? `Chybí ti ${missing} yuzu. Nachytáš je na Pomerančové pláži.` : 'Líbí se ti?')
+}
+$('buy').onclick = () => {
+  const [slot, id] = trying ?? []
+  if (!id || owned.has(id) || save.yuzu < PRICE[id]) return
+  owned.add(id)
+  earn(-PRICE[id])
+  outfit[slot] = id
+  dress()
+  fillShelves()
+  offer('Koupeno! Už to máš na sobě.')
+  $('close').focus() // tlačítko Koupit zmizelo
+}
+function openBag(slot) { // bez parametru šatna, se slotem obchod nalistovaný na danou polici
+  if (round || moving) return
+  stand ??= buildStand()
+  shopping = !!slot
+  trying = null
+  const title = shopping ? 'OBCHOD' : 'ŠATNA'
+  $('bag-title').setAttribute('aria-label', shopping ? 'Obchod' : 'Šatna')
+  $('bag-title').replaceChildren(...[...title].map((letter, i) => {
+    const s = document.createElement('span')
+    s.textContent = letter
+    s.style.animationDelay = i * .05 + 's'
+    return s
+  }))
+  bag.classList.toggle('shop', shopping)
+  stand.c.wear(outfit)
+  fillShelves()
+  offer()
   keys.clear()
   bag.showModal()
+  $('slots').scrollTop = shopping ? $('slot-' + slot).offsetTop - $('slots').offsetTop : 0
 }
-$('open').onclick = openBag
+$('open').onclick = () => openBag()
 $('close').onclick = () => bag.close()
 
+// ── Pohyb ───────────────────────────────────────────────────────────────────
 function face(a, dx, dz, dt) {
   const turn = Math.atan2(dx, dz) - a.root.rotation.y
   a.root.rotation.y += Math.atan2(sin(turn), cos(turn)) * min(1, dt * 11)
 }
+const inPool = (p, margin = 0) => at.pool && hypot(p.x - at.pool.x, p.z - at.pool.z) < at.pool.r + margin
 // ponytail: bez hledání cesty, jen klouzání po překážkách. A* až budou místnosti s bludištěm.
 function step(a, dt) {
   let dx = 0, dz = 0
-  if (!a.npc) for (const k of keys) { dx += DIR[k][0]; dz += DIR[k][1] }
-  if (dx || dz) a.target = a.emote = aim = null // po chůzi šipkami kouká dál rovně, dokud se myš nepohne
+  if (!a.npc && !moving) for (const k of keys) { dx += DIR[k][0]; dz += DIR[k][1] }
+  if (dx || dz) a.target = a.emote = a.goal = aim = null // po chůzi šipkami kouká dál rovně, dokud se myš nepohne
   else if (a.target) { dx = a.target.x - a.p.x; dz = a.target.z - a.p.z }
   const d = hypot(dx, dz), speed = a.npc ? 3.8 : 6, move = speed * dt // rychlost chůze
   let walking = d > 0
   if (a.target && d <= move) { a.target = null; walking = false }
   if (walking) {
+    a.seat = null
     a.p.x += dx / d * move; a.p.z += dz / d * move
     free(a.p)
     const closer = !a.target || d - hypot(a.target.x - a.p.x, a.target.z - a.p.z) > move * .05
     a.stuck = closer ? 0 : a.stuck + dt
     if (a.stuck > .8) { a.target = null; a.stuck = 0 } // čas na sklouznutí kolem překážky, pak to vzdá
     face(a, dx, dz, dt)
+  } else if (a.seat) {
+    a.p.x = a.seat.x; a.p.z = a.seat.z; a.root.rotation.y = a.seat.turn
   } else if (a === me && aim && !a.emote && hypot(aim.x - a.p.x, aim.z - a.p.z) > .7) face(a, aim.x - a.p.x, aim.z - a.p.z, dt)
-  if (a.npc && !a.bather && !a.target && (a.wait -= dt) < 0) {
+  if (a.npc && !a.still && !a.target && (a.wait -= dt) < 0) {
     a.wait = 2 + random() * 5
-    a.target = free(new THREE.Vector3(random() * 20 - 8, 0, random() * 14 - 5))
-    if (hypot(a.target.x - POOL.x, a.target.z - POOL.z) < 5) a.target = null
+    a.target = free(new THREE.Vector3(random() * 24 - 12, 0, MID + random() * 17 - 8))
+    if (inPool(a.target, 1.6)) a.target = null
   }
-  if (a.npc && now > a.quiet + 6 && random() < dt * .07) say(a, LINES[random() * LINES.length | 0])
+  if (a.npc && !round && now > a.quiet + 6 && random() < dt * .07) say(a, at.lines[random() * at.lines.length | 0])
   if (now > a.until) a.emote = null
   if (now > a.quiet) a.el.firstChild.hidden = true
 
-  const edge = hypot(a.p.x - POOL.x, a.p.z - POOL.z) - POOL.r, bathing = edge < -.25
-  const y = (bathing ? -.72 * SIZE : 0) + (abs(edge) < .8 ? .75 * cos(edge / .8 * PI / 2) : 0) // hop přes kameny
+  const edge = at.pool ? hypot(a.p.x - at.pool.x, a.p.z - at.pool.z) - at.pool.r : Infinity, bathing = edge < -.25
+  const y = a.seat ? a.seat.y : (bathing ? -.72 * SIZE : 0) + (abs(edge) < .8 ? .75 * cos(edge / .8 * PI / 2) : 0) // hop přes kameny
   a.p.y += (y - a.p.y) * min(1, dt * 22)
-  a.animate(dt, now, walking && speed, a.emote, bathing)
+  const lean = a.seat?.lean ?? 0
+  a.root.rotation.x += (lean - a.root.rotation.x) * min(1, dt * 12)
+  a.animate(dt, now, { walking: walking && speed, emote: a.emote, bathing, sitting: !!a.seat, lean })
+
+  if (a.pet.visible) { // mazlíček cupitá za páníčkem
+    const q = a.pet.position, gx = a.p.x - q.x, gz = a.p.z - q.z, gap = hypot(gx, gz), follow = gap > 1.5
+    if (follow) {
+      const k = min(1, dt * 4) * (1 - 1.4 / gap)
+      q.x += gx * k; q.z += gz * k
+      a.pet.rotation.y = Math.atan2(gx, gz)
+    }
+    q.y += ((inPool(q) ? .08 + sin(now * 2) * .04 : follow ? abs(sin(now * 12)) * .2 : 0) - q.y) * min(1, dt * 16)
+  }
 }
 
+// ── Popisky ve světě ────────────────────────────────────────────────────────
 const v = new THREE.Vector3()
+function toScreen(el, x, y, z) {
+  v.set(x, y, z).project(camera)
+  el.style.left = (v.x + 1) / 2 * innerWidth + 'px'
+  el.style.top = (1 - v.y) / 2 * innerHeight + 'px'
+}
+function inside(x, el) { // posune střed tak, aby prvek nepřečuhoval z okna
+  const half = el.offsetWidth / 2 + 6
+  return min(innerWidth - half, max(half, x))
+}
 function label(a) {
-  const place = (el, y) => {
-    v.copy(a.p).setY(a.p.y + y).project(camera)
-    el.style.left = (v.x + 1) / 2 * innerWidth + 'px'
-    el.style.top = (1 - v.y) / 2 * innerHeight + 'px'
-  }
-  place(a.el, 2.6 * SIZE)
+  toScreen(a.el, a.p.x, a.p.y + 2.6 * SIZE, a.p.z)
+  const bubble = a.el.firstChild, x = parseFloat(a.el.style.left)
+  if (!bubble.hidden) bubble.style.setProperty('--shift', inside(x, bubble) - x + 'px')
   v.copy(a.p).setY(max(a.p.y, -.1) - .12).project(camera)
   a.el.lastChild.style.top = (1 - v.y) / 2 * innerHeight - parseFloat(a.el.style.top) + 'px'
+}
+function placeSpots() { // kamera stojí, stačí při změně okna nebo místnosti
+  for (const s of at.spots) {
+    toScreen(s.el, ...s.label)
+    s.el.style.left = inside(parseFloat(s.el.style.left), s.el) + 'px'
+  }
 }
 function resize() {
   outline.setSize(innerWidth, innerHeight)
@@ -641,32 +1172,37 @@ function resize() {
   camera.right = innerWidth * k; camera.left = -camera.right
   camera.top = innerHeight * k; camera.bottom = -camera.top
   camera.updateProjectionMatrix()
+  placeSpots()
 }
+
+enter('square')
+me = actor('Ty', 0, 4.5, { npc: false, ...outfit })
+showPurse()
 addEventListener('resize', resize)
 resize()
+document.fonts.ready.then(placeSpots) // šířka cedulek se s písmem změní
 
 let last = 0
 renderer.setAnimationLoop(ms => {
   const dt = min(.05, (ms - last) / 1000)
   last = ms
   now += dt
-  for (const a of actors) step(a, dt)
+  const here = actors.filter(a => a.room === at)
+  for (const a of here) step(a, dt)
+  for (const tick of at.ticks) tick()
+  if (round) playRound(dt)
+  if (!moving) {
+    const near = (s, r) => hypot(me.p.x - s.x, me.p.z - s.z) < r, goal = me.goal, door = at.spots.find(s => s.exit && near(s, 1.2))
+    if (door) go(door.exit)
+    else if (goal && !me.target) { me.goal = null; if (near(goal, 1.6)) goal.run?.() }
+  }
   marker.visible = !!me.target
   marker.scale.setScalar(1 + sin(now * 8) * .12)
-  const wave = 1 + sin(now * 1.2) * .008
-  foam.scale.set(wave, 1, wave * OVAL)
-  ripple.scale.setScalar(1 + now % 3); ripple.material.opacity = .7 * (1 - now % 3 / 3)
-  for (const s of steam) {
-    const { a, r, o } = s.userData, k = (now * .16 + o) % 1
-    s.position.set(POOL.x + cos(a + k) * r, .3 + k * 3.2, POOL.z + sin(a + k) * r)
-    s.scale.setScalar(.22 + k * .5)
-    s.material.opacity = .24 * sin(k * PI)
-  }
   outline.render(scene, camera)
-  for (const a of actors) label(a)
-  if (bag.open) drawPreview(dt)
+  for (const a of here) label(a)
+  if (bag.open) stand.draw(dt)
 })
-window.game = { scene, camera, actors, me } // pro ladění v konzoli
+window.game = { scene, camera, actors, me, rooms, go, earn, save, owned, get at() { return at }, get round() { return round } } // pro ladění v konzoli
 </script>
 </body>
 </html>

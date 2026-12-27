@@ -23,7 +23,10 @@
   input { flex:1; min-width:0; padding:0 14px; border:2px solid #d9b993; border-radius:14px; background:#fff; color:inherit; font:inherit; font-size:16px }
   button { min-width:44px; height:44px; border:0; border-radius:14px; background:#f3dcb8; color:inherit; font:inherit; font-size:20px; cursor:pointer }
   button:hover { background:#ffd08a }
-  button[type=submit] { padding:0 16px; background:var(--red); color:#fff; font-size:15px }
+  form button { flex:none; width:clamp(44px,12vw,56px); height:clamp(44px,12vw,56px); padding:3px }
+  form img { display:block; width:100%; height:100% }
+  button[type=submit] { background:var(--red) }
+  button[type=submit]:hover { background:#ff7d74 }
   dialog { width:min(940px,calc(100vw - 24px)); height:min(660px,calc(100dvh - 24px)); max-height:none; padding:20px; overflow:hidden; color:inherit;
            background:var(--paper); border:4px solid var(--ink); border-radius:28px }
   dialog[open] { display:grid; grid-template:minmax(0,1fr) / 43% minmax(0,1fr); gap:20px }
@@ -51,11 +54,11 @@
 </head>
 <body>
 <form>
-  <button type="button" id="open" title="Moje kapybara" aria-label="Moje kapybara – inventář">🎒</button>
-  <button type="button" id="wave" title="Zamávat" aria-label="Zamávat">👋</button>
-  <button type="button" id="dance" title="Tancovat" aria-label="Tancovat">🎵</button>
+  <button type="button" id="open" title="Moje kapybara" aria-label="Moje kapybara – inventář"><img src="assets/icons/bag.webp" alt=""></button>
+  <button type="button" id="wave" title="Zamávat" aria-label="Zamávat"><img src="assets/icons/wave.webp" alt=""></button>
+  <button type="button" id="dance" title="Tancovat" aria-label="Tancovat"><img src="assets/icons/dance.webp" alt=""></button>
   <input maxlength="80" placeholder="Napiš něco…" aria-label="Zpráva" autocomplete="off">
-  <button type="submit">Říct</button>
+  <button type="submit" title="Říct" aria-label="Říct"><img src="assets/icons/send.webp" alt=""></button>
 </form>
 <dialog id="bag" closedby="any" aria-labelledby="bag-title">
   <div class="me"><canvas id="preview"></canvas><p>Tažením ji otočíš</p></div>

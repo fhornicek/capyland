@@ -436,11 +436,16 @@ addEventListener('keyup', e => keys.delete(e.code))
 addEventListener('blur', () => keys.clear())
 
 const pick = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+function ground(e) { // bod na zemi pod kurzorem
+  pick.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera)
+  return pick.ray.intersectPlane(floor, new THREE.Vector3())
+}
+let aim = null // kam ukazuje myš; stojící kapybara se tam dívá
+renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') aim = ground(e) })
 renderer.domElement.addEventListener('pointerdown', e => {
   input.blur()
-  pick.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera)
+  const hit = ground(e)
   if (!me.target && pick.intersectObject(me.root).length) return openBag() // klik na sebe, jen když stojí
-  const hit = pick.ray.intersectPlane(floor, new THREE.Vector3())
   if (!hit) return
   me.target = free(hit)
   me.emote = null
@@ -512,11 +517,15 @@ function openBag() {
 $('open').onclick = openBag
 $('close').onclick = () => bag.close()
 
+function face(a, dx, dz, dt) {
+  const turn = Math.atan2(dx, dz) - a.root.rotation.y
+  a.root.rotation.y += Math.atan2(sin(turn), cos(turn)) * min(1, dt * 11)
+}
 // ponytail: bez hledání cesty, jen klouzání po překážkách. A* až budou místnosti s bludištěm.
 function step(a, dt) {
   let dx = 0, dz = 0
   if (!a.npc) for (const k of keys) { dx += DIR[k][0]; dz += DIR[k][1] }
-  if (dx || dz) a.target = a.emote = null
+  if (dx || dz) a.target = a.emote = aim = null // po chůzi šipkami kouká dál rovně, dokud se myš nepohne
   else if (a.target) { dx = a.target.x - a.p.x; dz = a.target.z - a.p.z }
   const d = hypot(dx, dz), speed = a.npc ? 3.8 : 6, move = speed * dt // rychlost chůze
   let walking = d > 0
@@ -527,9 +536,8 @@ function step(a, dt) {
     const closer = !a.target || d - hypot(a.target.x - a.p.x, a.target.z - a.p.z) > move * .05
     a.stuck = closer ? 0 : a.stuck + dt
     if (a.stuck > .8) { a.target = null; a.stuck = 0 } // čas na sklouznutí kolem překážky, pak to vzdá
-    const turn = Math.atan2(dx, dz) - a.root.rotation.y
-    a.root.rotation.y += Math.atan2(sin(turn), cos(turn)) * min(1, dt * 11)
-  }
+    face(a, dx, dz, dt)
+  } else if (a === me && aim && !a.emote && hypot(aim.x - a.p.x, aim.z - a.p.z) > .7) face(a, aim.x - a.p.x, aim.z - a.p.z, dt)
   if (a.npc && !a.bather && !a.target && (a.wait -= dt) < 0) {
     a.wait = 2 + random() * 5
     a.target = free(new THREE.Vector3(random() * 20 - 8, 0, random() * 14 - 5))

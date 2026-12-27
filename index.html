@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capyland</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍊</text></svg>">
+<style>
+  :root { --ink:#4b2318; --paper:#fff6e6; --red:#ef5f59; }
+  * { box-sizing:border-box }
+  body { margin:0; height:100dvh; overflow:hidden; background:#9fdcea; color:var(--ink);
+         font:700 15px/1.3 ui-rounded,"Arial Rounded MT Bold",Nunito,system-ui,sans-serif }
+  canvas { display:block; touch-action:none; cursor:pointer }
+  .tag { position:fixed; left:0; top:0; pointer-events:none; width:0 }
+  .tag b { position:absolute; transform:translateX(-50%); white-space:nowrap; font-size:13px; color:#fff;
+           text-shadow:0 0 3px var(--ink),0 0 3px var(--ink),0 0 3px var(--ink) }
+  .tag p { position:absolute; bottom:0; transform:translateX(-50%); margin:0; padding:8px 13px; width:max-content;
+           max-width:230px; overflow-wrap:anywhere; text-align:center; background:#fff; border:3px solid var(--ink); border-radius:18px }
+  .tag p::after { content:""; position:absolute; left:50%; bottom:-9px; width:11px; height:11px; background:#fff;
+           border:solid var(--ink); border-width:0 3px 3px 0; transform:translateX(-50%) rotate(45deg) }
+  form { position:fixed; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:8px;
+         width:min(620px,calc(100vw - 24px)); padding:9px; background:var(--paper); border:3px solid var(--ink); border-radius:24px }
+  input { flex:1; min-width:0; padding:0 14px; border:2px solid #d9b993; border-radius:14px; background:#fff; color:inherit; font:inherit; font-size:16px }
+  button { min-width:44px; height:44px; border:0; border-radius:14px; background:#f3dcb8; color:inherit; font:inherit; font-size:20px; cursor:pointer }
+  button:hover { background:#ffd08a }
+  button[type=submit] { padding:0 16px; background:var(--red); color:#fff; font-size:15px }
+  dialog { width:min(940px,calc(100vw - 24px)); height:min(660px,calc(100dvh - 24px)); max-height:none; padding:20px; overflow:hidden; color:inherit;
+           background:var(--paper); border:4px solid var(--ink); border-radius:28px }
+  dialog[open] { display:grid; grid-template:minmax(0,1fr) / 43% minmax(0,1fr); gap:20px }
+  dialog::backdrop { background:#4b231866 }
+  #preview { flex:1; width:100%; min-height:0; background:#bfe8ee; border-radius:20px; cursor:grab }
+  #preview:active { cursor:grabbing }
+  .me, .wardrobe { display:flex; flex-direction:column; min-height:0; text-align:center }
+  .wardrobe { text-align:left }
+  #slots { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 10px 4px 0; scrollbar-width:thin; scrollbar-color:#d9a86c transparent }
+  .me p { margin:8px 0 0; font-size:13px; opacity:.75 }
+  h2 { margin:0 48px 12px 0; font-size:22px }
+  h3 { margin:14px 0 6px; font-size:15px }
+  h3:first-child { margin-top:0 }
+  .items { display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:8px }
+  .items button { height:auto; padding:4px 4px 7px; border:3px solid transparent; font-size:12px; line-height:1.2 }
+  .items button[aria-pressed=true] { background:#fff; border-color:var(--red) }
+  .items img { display:block; width:72px; height:72px; margin:0 auto 2px }
+  #close { position:absolute; top:14px; right:14px }
+  @media (max-width:600px) { dialog[open] { grid-template:42% minmax(0,1fr) / 1fr; gap:12px } .me p { display:none } }
+  :focus-visible { outline:3px solid #2d7fb8; outline-offset:2px }
+</style>
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+</head>
+<body>
+<form>
+  <button type="button" id="open" title="Moje kapybara" aria-label="Moje kapybara – inventář">🎒</button>
+  <button type="button" id="wave" title="Zamávat" aria-label="Zamávat">👋</button>
+  <button type="button" id="dance" title="Tancovat" aria-label="Tancovat">🎵</button>
+  <input maxlength="80" placeholder="Napiš něco…" aria-label="Zpráva" autocomplete="off">
+  <button type="submit">Říct</button>
+</form>
+<dialog id="bag" closedby="any" aria-labelledby="bag-title">
+  <div class="me"><canvas id="preview"></canvas><p>Tažením ji otočíš</p></div>
+  <div class="wardrobe"><h2 id="bag-title">Moje kapybara</h2><div id="slots"></div></div>
+  <button type="button" id="close" aria-label="Zavřít">✕</button>
+</dialog>
+<script type="module">
+import * as THREE from 'three'
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js'
+
+// ── Vykreslování ────────────────────────────────────────────────────────────
+const { sin, cos, abs, PI, hypot, random, min, max, sign } = Math
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.setPixelRatio(min(devicePixelRatio, 2))
+renderer.shadowMap.enabled = true
+document.body.prepend(renderer.domElement)
+const outline = new OutlineEffect(renderer, { defaultThickness: .0052, defaultColor: new THREE.Color('#4b2318').toArray() })
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color('#9fdcea')
+// Pevná 2.5D kamera: všichni vidí celou místnost ze stejného místa a úhlu, jako v Club Penguin.
+const VIEW = { w: 34, h: 21, tilt: 35 * PI / 180, x: 0, z: -2.6 }
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 160)
+camera.position.set(VIEW.x, sin(VIEW.tilt) * 60, VIEW.z + cos(VIEW.tilt) * 60)
+camera.lookAt(VIEW.x, 0, VIEW.z)
+scene.add(new THREE.HemisphereLight('#ffffff', '#ffe2bd', 1.6))
+const sun = new THREE.DirectionalLight('#fff4de', 1.6)
+sun.position.set(-6, 16, 14)
+sun.castShadow = true
+sun.shadow.mapSize.set(2048, 2048)
+sun.shadow.normalBias = .06
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 60 })
+scene.add(sun)
+
+// ── Stavebnice ──────────────────────────────────────────────────────────────
+const ramp = new THREE.DataTexture(new Uint8Array([90, 185, 255]), 3, 1, THREE.RedFormat)
+ramp.needsUpdate = true
+const toon = (color, o) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...o })
+const flat = (color, o) => {
+  const m = new THREE.MeshBasicMaterial({ color, ...o })
+  m.userData.outlineParameters = { visible: false }
+  return m
+}
+function add(parent, geo, mat, x = 0, y = 0, z = 0, scale) {
+  const m = new THREE.Mesh(geo, typeof mat === 'string' ? toon(mat) : mat)
+  m.position.set(x, y, z)
+  if (scale) m.scale.set(...scale)
+  m.castShadow = m.receiveShadow = !m.material.isMeshBasicMaterial
+  parent.add(m)
+  return m
+}
+const group = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g }
+const ball = new THREE.SphereGeometry(1, 24, 18)
+const cone = new THREE.ConeGeometry(1, 1, 12)
+const tube = (pts, r, closed = false) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed), 40, r, 8, closed)
+
+// Hladké těleso z průřezů [z, y, šířka, výška, hranatost] – z toho je celá kapybara.
+function loft(rings, { back = 2.4, front = 2.4, taper = 0, paint } = {}) {
+  const seg = 48, steps = 44, pos = [], col = [], idx = []
+  const A = new THREE.CatmullRomCurve3(rings.map(r => new THREE.Vector3(r[0], r[1], r[2])), false, 'catmullrom')
+  const B = new THREE.CatmullRomCurve3(rings.map(r => new THREE.Vector3(r[3], r[4] ?? 2, 0)), false, 'catmullrom')
+  for (let s = 0; s <= steps; s++) {
+    const t = (1 - cos(PI * s / steps)) / 2, a = A.getPoint(t), b = B.getPoint(t)
+    const p = t < .5 ? back : front, cap = max(0, 1 - abs(2 * t - 1) ** p) ** (1 / p)
+    for (let j = 0; j < seg; j++) {
+      const c = cos(2 * PI * j / seg), n = sin(2 * PI * j / seg), e = 2 / b.y
+      const v = [sign(c) * abs(c) ** e * a.z * cap * (1 - taper * n), a.y + sign(n) * abs(n) ** e * b.x * cap, a.x]
+      pos.push(...v)
+      if (paint) col.push(...paint(...v).toArray())
+      if (s < steps) {
+        const k = (j + 1) % seg, o = s * seg
+        idx.push(o + j, o + k, o + seg + k, o + j, o + seg + k, o + seg + j)
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  if (paint) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  return g
+}
+const upright = (rings, o) => loft(rings, o).rotateX(-PI / 2) // osa z → nahoru
+
+// ── Kapybara ────────────────────────────────────────────────────────────────
+const DARK = '#7d4e38', INK = '#3a1a12'
+// Nová věc = řádek sem a model pod stejným klíčem v capybara(). Obrázek v inventáři se vyfotí sám.
+const ITEMS = {
+  hat: { none: 'Nic', tangerine: 'Mandarinka', towel: 'Ručník', straw: 'Slamák', beanie: 'Kulich', crown: 'Koruna', flower: 'Kytička' },
+  face: { none: 'Nic', shades: 'Sluneční brýle', glasses: 'Kulaté brýle' },
+  body: { none: 'Nic', red: 'Červená mikina', blue: 'Modrá mikina', yellow: 'Žlutá mikina', green: 'Zelená mikina', purple: 'Fialová mikina' },
+}
+const SLOTS = { hat: 'Na hlavu', face: 'Na oči', body: 'Na tělo' }
+const HOODIES = { red: '#ef5f59', blue: '#4f9ed9', yellow: '#f2b63c', green: '#62b56b', purple: '#a37bd0' }
+
+// ponytail: geometrie se staví pro každou kapybaru zvlášť; až jich budou desítky, sdílet ji.
+function capybara(furHex = '#dd9a58') {
+  const root = new THREE.Group(), body = group(root)
+  const fur = new THREE.Color(furHex), dark = new THREE.Color(DARK), pink = new THREE.Color('#f07f55')
+  const furMat = toon(fur), darkMat = toon(DARK), ink = flat(INK), cloth = toon(HOODIES.red)
+  const painted = toon('#ffffff', { vertexColors: true })
+  const near = (r, ...d) => max(0, 1 - hypot(...d) / r)
+  const ray = new THREE.Raycaster()
+  // Promítne bod [x, y] zepředu na povrch, takže obličej i kapsa přesně sednou.
+  const onto = (m, x, y) => {
+    ray.set(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1))
+    m.updateMatrixWorld()
+    return ray.intersectObject(m)[0]
+  }
+  const line = (m, pts, r) => tube(pts.map(([x, y]) => onto(m, x, y).point), r)
+
+  // Hlava
+  const head = group(body, 0, 1.64, .04)
+  const skull = new THREE.Mesh(loft([
+    [-.56, .02, .50, .43, 2.1], [-.22, .04, .57, .48, 2.2], [.14, .01, .55, .46, 2.3], [.50, -.06, .44, .38, 2.5], [.80, -.09, .37, .34, 2.7],
+  ], { back: 2.3, front: 3.4, taper: .13, paint: (x, y, z) => fur.clone()
+    .lerp(dark, min(.8, 1.5 * near(.42, x, (y - .07) * 1.15, (z - .80) * .8)))
+    .lerp(pink, min(.55, 1.1 * near(.22, abs(x) - .47, y + .11, z - .36))) }), painted)
+  const eyes = group(head), smile = group(head)
+  for (const s of [-1, 1]) {
+    const e = onto(skull, s * .36, .12), eye = group(eyes)
+    eye.position.copy(e.point)
+    eye.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), e.face.normal)
+    add(eye, ball, ink, 0, 0, .012, [.068, .1, .05])
+    add(eye, ball, flat('#ffffff'), .012, .042, .05, [.024, .03, .014])
+    add(smile, line(skull, [[s * .28, .08], [s * .32, .135], [s * .37, .15], [s * .415, .13], [s * .445, .07]], .017), ink)
+    const n = onto(skull, s * .125, .06)
+    add(head, ball, ink, ...n.point, [.042, .032, .022]).rotation.z = s * .5
+    const ear = group(head, s * .42, .43, -.2)
+    ear.rotation.set(.1, s * .35, -s * .45)
+    add(ear, ball, darkMat, 0, .02, 0, [.155, .165, .085])
+    add(ear, ball, '#5f3828', 0, .02, .055, [.092, .105, .045]).material.userData.outlineParameters = { visible: false }
+    for (let i = 0; i < 3; i++) { // chlupy na tvářích
+      const t = add(head, cone, furMat, s * (.53 - i * .012), -.06 - i * .1, -.24 - i * .02, [.055, .16, .055])
+      t.rotation.z = -s * (2.25 + i * .12)
+    }
+  }
+  add(head, line(skull, [[0, 0], [0, -.09], [0, -.185]], .013), ink)
+  add(head, line(skull, [[-.215, -.165], [-.18, -.215], [-.1, -.235], [-.03, -.215], [0, -.18], [.03, -.215], [.1, -.235], [.18, -.215], [.215, -.165]], .014), ink)
+  for (const [x, r] of [[-.06, .5], [.0, .1], [.06, -.35]]) add(head, cone, furMat, x, .54, -.2, [.05, .18, .05]).rotation.set(-.3, 0, r)
+  head.add(skull)
+  skull.castShadow = true
+
+  // Trup a mikina
+  add(body, upright([[.2, 0, .42, .36, 2.2], [.5, 0, .55, .49, 2.2], [.9, 0, .50, .45, 2.1], [1.34, 0, .36, .34, 2]], { back: 3 }), furMat)
+  const hoodie = group(body)
+  const shirt = add(hoodie, upright([[.55, 0, .60, .54, 2.2], [.74, 0, .59, .54, 2.2], [.98, 0, .53, .48, 2.1], [1.28, 0, .40, .37, 2]], { back: 9, front: 3 }), cloth)
+  add(hoodie, new THREE.TorusGeometry(.565, .06, 12, 48).rotateX(PI / 2), cloth, 0, .59, 0, [1, 1, .91])
+  const V = (x, y, z) => new THREE.Vector3(x, y, z)
+  add(hoodie, tube([V(0, 1.0, .47), V(.26, 1.17, .41), V(.47, 1.29, .06), V(.36, 1.36, -.32), V(0, 1.38, -.46), V(-.36, 1.36, -.32), V(-.47, 1.29, .06), V(-.26, 1.17, .41)], .1, true), cloth)
+  add(hoodie, ball, cloth, 0, 1.16, -.42, [.43, .28, .2]).rotation.x = .25
+  add(hoodie, ball, furMat, 0, 1.17, .28, [.24, .17, .2])
+  const seam = flat('#a83a3c')
+  add(hoodie, line(shirt, [[-.27, .66], [-.255, .73], [-.19, .81], [0, .82], [.19, .81], [.255, .73], [.27, .66]], .011), seam)
+  for (const s of [-1, 1]) add(hoodie, line(shirt, [[s * .15, 1.05], [s * .165, .97], [s * .165, .88]], .024), '#fff6e6')
+
+  // Ruce a nohy
+  const limbs = [-1, 1].map(s => {
+    const arm = group(body, s * .43, 1.12, 0), leg = group(body, s * .27, .42, 0)
+    add(arm, upright([[-.44, 0, .12, .12], [-.2, 0, .145, .145], [.06, 0, .14, .14]], { back: 3 }), furMat)
+    const sleeve = group(arm)
+    add(sleeve, upright([[-.36, 0, .165, .17], [-.16, 0, .185, .19], [.1, 0, .17, .19]], { back: 6 }), cloth)
+    add(sleeve, new THREE.TorusGeometry(.135, .04, 10, 24).rotateX(PI / 2), cloth, 0, -.35, 0)
+    add(arm, ball, darkMat, 0, -.47, .01, [.115, .125, .11])
+    for (const i of [-1, 0, 1]) add(arm, ball, darkMat, i * .062, -.565, .03, [.04, .062, .045])
+    add(leg, upright([[-.36, 0, .175, .18], [-.12, 0, .215, .23], [.12, 0, .2, .22]], { back: 4,
+      paint: (x, y, z) => fur.clone().lerp(dark, min(1, max(0, (-.12 - z) * 5))) }), painted)
+    add(leg, ball, darkMat, 0, -.325, .07, [.2, .1, .26])
+    for (const i of [-1, 0, 1]) add(leg, ball, darkMat, i * .11, -.345, .28 - abs(i) * .035, [.068, .07, .08])
+    return { s, arm, leg, sleeve }
+  })
+
+  // Čepice
+  const hats = group(head, 0, .5, -.12)
+  const tangerine = group(hats)
+  add(tangerine, ball, '#ff9a2e', 0, .13, .04, [.2, .17, .2])
+  add(tangerine, ball, '#4f9a45', .07, .31, .04, [.1, .025, .055]).rotation.z = .3
+  const towel = group(hats)
+  add(towel, ball, '#fffdf5', 0, .06, .04, [.3, .07, .22])
+  add(towel, ball, '#ffffff', 0, .14, .04, [.27, .07, .2])
+  const straw = group(hats, 0, -.02, 0)
+  add(straw, new THREE.CylinderGeometry(.62, .66, .05, 40), '#f0cd7c')
+  add(straw, new THREE.CylinderGeometry(.3, .37, .3, 32), '#f0cd7c', 0, .16, 0)
+  add(straw, new THREE.CylinderGeometry(.365, .385, .09, 32), '#c8463f', 0, .07, 0)
+  const beanie = group(hats, 0, -.08, .02)
+  add(beanie, new THREE.SphereGeometry(1, 28, 14, 0, 2 * PI, 0, PI / 2), '#3f8f8a', 0, 0, 0, [.38, .4, .38])
+  add(beanie, new THREE.TorusGeometry(.37, .075, 12, 36).rotateX(PI / 2), '#fff1d6', 0, .02, 0)
+  add(beanie, ball, '#fff1d6', 0, .45, 0, [.12, .12, .12])
+  const crown = group(hats, 0, .06, .04), gold = toon('#ffcb3d')
+  add(crown, new THREE.CylinderGeometry(.3, .27, .17, 32), gold)
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * 2 * PI
+    add(crown, cone, gold, sin(a) * .25, .17, cos(a) * .25, [.09, .22, .09])
+    add(crown, ball, i % 2 ? '#4f9ed9' : '#ef5f59', sin(a) * .285, 0, cos(a) * .285, [.045, .045, .045])
+  }
+  const flower = group(hats, .25, .02, .16)
+  flower.rotation.set(-.45, .35, -.2)
+  for (let i = 0; i < 5; i++) add(flower, ball, '#ffa3bd', sin(i * 1.2566) * .11, cos(i * 1.2566) * .11, 0, [.085, .085, .04])
+  add(flower, ball, '#ffd35c', 0, 0, .03, [.06, .06, .04])
+
+  // Brýle
+  const shades = group(head), glasses = group(head)
+  for (const [g, color, r] of [[shades, '#2b2b38', .03], [glasses, '#7a3b22', .02]]) {
+    const frame = toon(color)
+    add(g, line(skull, [[-.25, .16], [-.12, .2], [0, .215], [.12, .2], [.25, .16]], r), frame)
+    for (const s of [-1, 1]) {
+      const e = onto(skull, s * .36, .12), lens = group(g, ...e.point.addScaledVector(e.face.normal, .05))
+      lens.quaternion.setFromUnitVectors(V(0, 0, 1), e.face.normal)
+      if (g === shades) {
+        add(lens, ball, frame, 0, 0, 0, [.165, .135, .045])
+        add(lens, ball, flat('#8f93b8'), -.05, .05, .035, [.045, .02, .012]).rotation.z = .5
+      } else add(lens, new THREE.TorusGeometry(.14, .02, 10, 32), frame)
+      add(g, tube([V(s * .47, .14, e.point.z - .06), V(s * .55, .17, .1), V(s * .565, .2, -.14)], .018), frame)
+    }
+  }
+  const wearables = { hat: { tangerine, towel, straw, beanie, crown, flower }, face: { shades, glasses } }
+  let dressed = true
+
+  let phase = random() * 9, blink = 2
+  return {
+    root,
+    wear(outfit) {
+      for (const slot in wearables) for (const id in wearables[slot]) wearables[slot][id].visible = outfit[slot] === id
+      dressed = outfit.body !== 'none'
+      if (dressed) { cloth.color.set(HOODIES[outfit.body]); seam.color.set(HOODIES[outfit.body]).multiplyScalar(.5) }
+    },
+    animate(dt, t, walking, emote, bathing) {
+      phase += dt * (walking ? 4 + walking * 1.6 : 2) // walking = rychlost, nohy kmitají podle ní
+      blink = blink < -.12 ? 2 + random() * 4 : blink - dt
+      const happy = walking || emote || bathing, k = min(1, dt * 14), w = sin(phase)
+      smile.visible = !!happy
+      eyes.visible = !happy
+      eyes.children.forEach(e => { e.scale.y = blink < 0 ? .1 : 1 })
+      hoodie.visible = dressed && !bathing
+      const to = (o, key, v) => { o[key] += (v - o[key]) * k }
+      const dance = emote === 'dance', wave = emote === 'wave'
+      for (const { s, arm, leg, sleeve } of limbs) {
+        sleeve.visible = hoodie.visible
+        to(leg.rotation, 'x', walking ? w * s * .75 : 0)
+        to(arm.rotation, 'x', walking ? -w * s * .7 : 0)
+        to(arm.rotation, 'z', dance ? s * (2.2 + sin(t * 10 + s) * .5) : wave && s > 0 ? 2.5 + sin(t * 13) * .35 : s * (.52 + sin(t * 2) * .03))
+      }
+      to(body.rotation, 'z', walking ? w * .07 : dance ? sin(t * 10) * .16 : 0)
+      to(body.position, 'y', walking ? abs(cos(phase)) * .07 : dance ? abs(sin(t * 10)) * .22 : 0)
+      to(head.rotation, 'z', walking ? -w * .05 : sin(t * .9) * .03)
+      body.scale.y = 1 + (happy ? 0 : sin(t * 2) * .008)
+    },
+  }
+}
+
+// ── Ostrov s horkým pramenem ────────────────────────────────────────────────
+const R = 15.5, OVAL = .78, MID = -1.5, SIZE = 1.2, POOL = { x: -4.5, z: -4, r: 3.4 }, solid = []
+const disc = (r, mat, x, y, z) => { const m = add(scene, new THREE.CircleGeometry(r, 64).rotateX(-PI / 2), mat, x, y, z); m.material.userData.outlineParameters = { visible: false }; return m }
+disc(90, flat('#58c4dc'), 0, -.9, 0)
+const foam = disc(20.4, flat('#d8f6f7'), 0, -.88, MID)
+add(scene, new THREE.CylinderGeometry(18.2, 20, .9, 80), '#f6dca4', 0, -.95, MID, [1, 1, OVAL]).castShadow = false
+add(scene, new THREE.CylinderGeometry(16.2, 16.8, .6, 80), '#8fd06a', 0, -.3, MID, [1, 1, OVAL]).castShadow = false
+for (const [x, z, r] of [[0, 5, 2.2], [-1.4, 2.4, 1.7], [-3, .3, 1.6], [2.2, 2.6, 1.7], [4.4, .2, 1.7], [5.8, -2.4, 1.8], [6.2, -4.4, 1.9]]) disc(r, toon('#f3dfae'), x, .012 + r * .003, z)
+
+disc(POOL.r + .4, toon('#c9b79c'), POOL.x, .05, POOL.z)
+const water = disc(POOL.r, toon('#8fe3e0'), POOL.x, .12, POOL.z)
+const ripple = add(scene, new THREE.RingGeometry(.9, .96, 48).rotateX(-PI / 2), flat('#ffffff', { transparent: true }), POOL.x, .14, POOL.z)
+const stone = new THREE.IcosahedronGeometry(1, 2)
+for (let i = 0; i < 19; i++) {
+  const a = i / 19 * 2 * PI, s = .42 + (i * 7 % 5) * .05
+  add(scene, stone, ['#a9a7a4', '#bdb9b2', '#94939a'][i % 3], POOL.x + cos(a) * (POOL.r + .3), .1, POOL.z + sin(a) * (POOL.r + .3), [s * 1.25, s * .85, s]).rotation.y = i * 2
+}
+const steam = Array.from({ length: 12 }, (_, i) => {
+  const m = add(scene, ball, flat('#ffffff', { transparent: true, depthWrite: false }))
+  m.userData = { a: i * 2.4, r: .6 + i % 4 * .7, o: i / 12 }
+  return m
+})
+
+function tree(x, z, s, fruit) {
+  const g = group(scene, x, 0, z), leaf = fruit ? '#5cb55a' : '#f7a9c0'
+  g.scale.setScalar(s)
+  g.rotation.y = x * 3
+  add(g, new THREE.CylinderGeometry(.2, .34, 2, 12), '#96613f', 0, 1, 0)
+  for (const [a, b, c, r] of [[0, 3.2, 0, 1.3], [.95, 2.65, .3, .9], [-.9, 2.7, .35, .95], [.1, 2.6, -.8, .95]]) add(g, ball, leaf, a, b, c, [r, r * .88, r])
+  if (fruit) for (const [a, b, c] of [[.5, 3.2, 1.18], [-.55, 3.6, .98], [1.3, 2.5, 1.0], [-1.1, 2.4, 1.18], [0, 2.75, 1.25]]) add(g, ball, '#ff9a2e', a, b, c, [.17, .16, .17])
+  solid.push({ x, z, r: .9 * s })
+}
+[[-11, -6, 1.25, 1], [-8.8, -10.6, 1.35], [-1, -12, 1.2, 1], [12.9, -5.4, 1.2], [12.4, 1.2, 1.1, 1], [-12.8, 1.6, 1.15], [11.6, 5.6, .9], [-11.4, 5.8, .95, 1]].forEach(a => tree(...a))
+
+function lantern(x, z) {
+  const g = group(scene, x, 0, z)
+  add(g, new THREE.CylinderGeometry(.07, .09, 1.7, 10), '#7b4a32', 0, .85, 0)
+  add(g, ball, '#ffdf8c', 0, 1.95, 0, [.3, .36, .3])
+  for (const y of [1.64, 2.27]) add(g, new THREE.CylinderGeometry(.17, .17, .09, 16), '#7b4a32', 0, y, 0)
+  solid.push({ x, z, r: .5 })
+}
+[[-8.8, -.8], [-.2, -1.2], [2.6, -5.6], [9.6, -3.6], [3.2, 6.6], [-3.4, 5.6]].forEach(a => lantern(...a))
+
+{ // Lázně
+  const g = group(scene, 6.3, 0, -8.6)
+  g.scale.setScalar(1.2)
+  g.rotation.y = -.35 // natočení, ať je v pevném záběru vidět i bok
+  add(g, new THREE.BoxGeometry(5.6, 2.7, 3.6), '#fff0d2', 0, 1.35, 0)
+  for (const x of [-2.75, -.95, .95, 2.75]) add(g, new THREE.BoxGeometry(.26, 2.8, .26), '#96613f', x, 1.4, 1.78)
+  add(g, new THREE.BoxGeometry(6, .4, 4), '#96613f', 0, .12, 0)
+  add(g, new THREE.BoxGeometry(1.6, 2.1, .1), '#5f3828', 0, 1.3, 1.8)
+  for (const x of [-1.85, 1.85]) add(g, new THREE.BoxGeometry(1.1, 1, .1), '#ffd98a', x, 1.6, 1.8)
+  for (const x of [-.52, 0, .52]) add(g, new THREE.BoxGeometry(.48, .85, .06), '#3f78b5', x, 2.05, 1.95)
+  const roof = (w, h, y) => { const m = add(g, new THREE.CylinderGeometry(w * .42, w, h, 4, 1).rotateY(PI / 4), '#4f7f95', 0, y, 0, [1, 1, .74]); return m }
+  roof(4.9, 1.2, 3.25); roof(2.5, .9, 4.2)
+  const cv = Object.assign(document.createElement('canvas'), { width: 256, height: 128 }), c = cv.getContext('2d')
+  c.fillStyle = '#fff6e6'; c.fillRect(0, 0, 256, 128)
+  c.fillStyle = '#4b2318'; c.font = '800 62px ui-rounded, "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.fillText('LÁZNĚ', 128, 88)
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace
+  add(g, new THREE.BoxGeometry(2, 1, .14), toon('#ffffff', { map }), 0, 3.25, 2.95)
+  for (const x of [-2.2, 0, 2.2]) solid.push({ x: 6.3 + x * cos(.35), z: -8.6 + x * sin(.35), r: 2.8 })
+}
+for (let i = 0; i < 46; i++) { // tráva a kytky
+  const a = i * 2.4, r = 5 + (i * 37 % 100) / 10.2, x = cos(a) * r, z = MID + sin(a) * r * OVAL
+  if (hypot(x - POOL.x, z - POOL.z) < 4.6 || solid.some(o => hypot(x - o.x, z - o.z) < o.r + .3)) continue
+  if (i % 3) for (const s of [-1, 0, 1]) add(scene, cone, '#6fb850', x + s * .12, .16, z, [.07, .4 - abs(s) * .1, .07]).rotation.z = -s * .4
+  else { add(scene, ball, ['#ffffff', '#ffd35c', '#ff9fb5'][i % 9 / 3], x, .16, z, [.15, .09, .15]); add(scene, ball, '#f2a02e', x, .24, z, [.06, .04, .06]) }
+}
+
+// ── Postavy ─────────────────────────────────────────────────────────────────
+const actors = []
+function actor(name, x, z, { fur, hat = 'none', face = 'none', body = 'none', npc = true } = {}) {
+  const c = capybara(fur), el = document.createElement('div')
+  el.className = 'tag'
+  el.append(document.createElement('p'), document.createElement('b'))
+  el.firstChild.hidden = true
+  el.lastChild.textContent = name
+  document.body.append(el)
+  c.wear({ hat, face, body })
+  c.root.position.set(x, 0, z)
+  c.root.scale.setScalar(SIZE)
+  scene.add(c.root)
+  const a = { ...c, p: c.root.position, el, npc, target: null, wait: 1 + random() * 4, emote: null, until: 0, quiet: 0, stuck: 0 }
+  actors.push(a)
+  return a
+}
+function say(a, text) { // textContent, ne innerHTML – zprávy píšou lidé
+  a.el.firstChild.textContent = text
+  a.el.firstChild.hidden = false
+  a.quiet = now + 4.5
+}
+const emote = (a, kind) => { a.emote = kind; a.until = now + 2.6; a.target = null }
+function free(v) { // vytlačí bod z překážek a zpátky na ostrov
+  for (const o of solid) {
+    const d = hypot(v.x - o.x, v.z - o.z), r = o.r + .45
+    if (d < r) { v.x = o.x + (v.x - o.x) / (d || 1) * r; v.z = o.z + (v.z - o.z) / (d || 1) * r }
+  }
+  const d = hypot(v.x, (v.z - MID) / OVAL) / R
+  if (d > 1) { v.x /= d; v.z = MID + (v.z - MID) / d }
+  return v
+}
+
+let now = 0
+const outfit = { hat: 'none', face: 'none', body: 'red' }
+try { // uložené oblečení; neznámé nebo poškozené hodnoty se ignorují
+  const saved = JSON.parse(localStorage.getItem('capyland-outfit')) ?? {}
+  for (const slot in outfit) if (Object.hasOwn(ITEMS[slot], saved[slot])) outfit[slot] = saved[slot]
+} catch {}
+const me = actor('Ty', 0, 4.5, { npc: false, ...outfit })
+actor('Bubla', 3.4, 1.4, { body: 'blue', hat: 'straw', fur: '#c98a50' })
+actor('Mandarína', -5.6, -4.6, { hat: 'tangerine', fur: '#e2a566' }).bather = true
+actor('Pan Klídek', -3.2, -3.4, { hat: 'towel', fur: '#b87c4a' }).bather = true
+actor('Žvejk', 7, -3.6, { body: 'purple', face: 'glasses', fur: '#d79a62' })
+const LINES = ['Pohoda.', 'Jdeš do vody?', 'Hezká mikina!', 'Mňam, mandarinka.', 'Dneska nikam nespěchám.', 'Ta voda je akorát.']
+
+const keys = new Set(), marker = add(scene, new THREE.RingGeometry(.28, .38, 32).rotateX(-PI / 2), flat('#ffffff', { transparent: true }), 0, .16, 0)
+marker.visible = false
+const $ = id => document.getElementById(id), input = document.querySelector('input'), bag = $('bag')
+const typing = () => document.activeElement === input
+const DIR = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }
+addEventListener('keydown', e => {
+  if (bag.open) return
+  if (typing()) { if (e.key === 'Escape') input.blur(); return }
+  if (e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') { e.preventDefault(); input.focus() }
+  if (DIR[e.code]) { e.preventDefault(); keys.add(e.code) }
+})
+addEventListener('keyup', e => keys.delete(e.code))
+addEventListener('blur', () => keys.clear())
+
+const pick = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
+renderer.domElement.addEventListener('pointerdown', e => {
+  input.blur()
+  pick.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera)
+  if (!me.target && pick.intersectObject(me.root).length) return openBag() // klik na sebe, jen když stojí
+  const hit = pick.ray.intersectPlane(floor, new THREE.Vector3())
+  if (!hit) return
+  me.target = free(hit)
+  me.emote = null
+  marker.position.set(hit.x, .16, hit.z)
+})
+document.querySelector('form').addEventListener('submit', e => {
+  e.preventDefault()
+  if (input.value.trim()) say(me, input.value.trim())
+  input.value = ''
+  input.blur()
+})
+$('wave').onclick = () => emote(me, 'wave')
+$('dance').onclick = () => emote(me, 'dance')
+
+// ── Inventář ────────────────────────────────────────────────────────────────
+let drawPreview
+function buildBag() { // až při prvním otevření: vlastní malé plátno s kopií kapybary
+  const r = new THREE.WebGLRenderer({ canvas: $('preview'), antialias: true, alpha: true })
+  r.setPixelRatio(min(devicePixelRatio, 2))
+  const fx = new OutlineEffect(r, { defaultThickness: .02, defaultColor: new THREE.Color('#4b2318').toArray() })
+  fx.autoClear = true // OutlineEffect si ho sám nenastaví a plátno bez pozadí by se nemazalo
+  const stage = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, .1, 30), c = capybara()
+  stage.add(c.root, sun.clone(), new THREE.HemisphereLight('#ffffff', '#ffe2bd', 1.6))
+  const shoot = (w, h, y, far) => {
+    r.setSize(w, h, false)
+    cam.aspect = w / h; cam.updateProjectionMatrix()
+    cam.position.set(0, y + far * .12, far); cam.lookAt(0, y, 0)
+    fx.render(stage, cam)
+  }
+  c.animate(1, 0, false)
+  c.root.rotation.y = -.35
+  for (const slot in ITEMS) {
+    const h = document.createElement('h3'), grid = document.createElement('div')
+    h.textContent = SLOTS[slot]
+    grid.className = 'items'
+    for (const id in ITEMS[slot]) {
+      c.wear({ hat: 'none', face: 'none', body: 'none', [slot]: id })
+      c.animate(0, 0, false)
+      slot === 'body' ? shoot(72, 72, .85, 4.6) : shoot(72, 72, 1.8, 4)
+      const b = document.createElement('button'), img = new Image()
+      img.src = r.domElement.toDataURL(); img.alt = ''
+      b.type = 'button'
+      b.append(img, ITEMS[slot][id])
+      b.setAttribute('aria-pressed', outfit[slot] === id)
+      b.onclick = () => {
+        outfit[slot] = id
+        me.wear(outfit); c.wear(outfit)
+        for (const other of grid.children) other.setAttribute('aria-pressed', other === b)
+        try { localStorage.setItem('capyland-outfit', JSON.stringify(outfit)) } catch {} // soukromý režim: jen se neuloží
+      }
+      grid.append(b)
+    }
+    $('slots').append(h, grid)
+  }
+  c.wear(outfit)
+  let x = 0
+  $('preview').onpointerdown = e => { x = e.clientX; e.target.setPointerCapture(e.pointerId) }
+  $('preview').onpointermove = e => { if (e.buttons) { c.root.rotation.y += (e.clientX - x) * .012; x = e.clientX } }
+  drawPreview = dt => {
+    c.animate(dt, now, false)
+    shoot($('preview').clientWidth, $('preview').clientHeight, 1.27, 6.7)
+  }
+}
+function openBag() {
+  if (!drawPreview) buildBag()
+  keys.clear()
+  bag.showModal()
+}
+$('open').onclick = openBag
+$('close').onclick = () => bag.close()
+
+// ponytail: bez hledání cesty, jen klouzání po překážkách. A* až budou místnosti s bludištěm.
+function step(a, dt) {
+  let dx = 0, dz = 0
+  if (!a.npc) for (const k of keys) { dx += DIR[k][0]; dz += DIR[k][1] }
+  if (dx || dz) a.target = a.emote = null
+  else if (a.target) { dx = a.target.x - a.p.x; dz = a.target.z - a.p.z }
+  const d = hypot(dx, dz), speed = a.npc ? 3.8 : 6, move = speed * dt // rychlost chůze
+  let walking = d > 0
+  if (a.target && d <= move) { a.target = null; walking = false }
+  if (walking) {
+    a.p.x += dx / d * move; a.p.z += dz / d * move
+    free(a.p)
+    const closer = !a.target || d - hypot(a.target.x - a.p.x, a.target.z - a.p.z) > move * .05
+    a.stuck = closer ? 0 : a.stuck + dt
+    if (a.stuck > .8) { a.target = null; a.stuck = 0 } // čas na sklouznutí kolem překážky, pak to vzdá
+    const turn = Math.atan2(dx, dz) - a.root.rotation.y
+    a.root.rotation.y += Math.atan2(sin(turn), cos(turn)) * min(1, dt * 11)
+  }
+  if (a.npc && !a.bather && !a.target && (a.wait -= dt) < 0) {
+    a.wait = 2 + random() * 5
+    a.target = free(new THREE.Vector3(random() * 20 - 8, 0, random() * 14 - 5))
+    if (hypot(a.target.x - POOL.x, a.target.z - POOL.z) < 5) a.target = null
+  }
+  if (a.npc && now > a.quiet + 6 && random() < dt * .07) say(a, LINES[random() * LINES.length | 0])
+  if (now > a.until) a.emote = null
+  if (now > a.quiet) a.el.firstChild.hidden = true
+
+  const edge = hypot(a.p.x - POOL.x, a.p.z - POOL.z) - POOL.r, bathing = edge < -.25
+  const y = (bathing ? -.72 * SIZE : .09) + (abs(edge) < .8 ? .75 * cos(edge / .8 * PI / 2) : 0) // .09 = místo pro konturu chodidel, cos = hop přes kameny
+  a.p.y += (y - a.p.y) * min(1, dt * 22)
+  a.animate(dt, now, walking && speed, a.emote, bathing)
+}
+
+const v = new THREE.Vector3()
+function label(a) {
+  const place = (el, y) => {
+    v.copy(a.p).setY(a.p.y + y).project(camera)
+    el.style.left = (v.x + 1) / 2 * innerWidth + 'px'
+    el.style.top = (1 - v.y) / 2 * innerHeight + 'px'
+  }
+  place(a.el, 2.6 * SIZE)
+  v.copy(a.p).setY(max(a.p.y, -.1) - .12).project(camera)
+  a.el.lastChild.style.top = (1 - v.y) / 2 * innerHeight - parseFloat(a.el.style.top) + 'px'
+}
+function resize() {
+  outline.setSize(innerWidth, innerHeight)
+  const k = max(VIEW.w / innerWidth, VIEW.h / innerHeight) / 2 // místnost se vždy vejde celá
+  camera.right = innerWidth * k; camera.left = -camera.right
+  camera.top = innerHeight * k; camera.bottom = -camera.top
+  camera.updateProjectionMatrix()
+}
+addEventListener('resize', resize)
+resize()
+
+let last = 0
+renderer.setAnimationLoop(ms => {
+  const dt = min(.05, (ms - last) / 1000)
+  last = ms
+  now += dt
+  for (const a of actors) step(a, dt)
+  marker.visible = !!me.target
+  marker.scale.setScalar(1 + sin(now * 8) * .12)
+  const wave = 1 + sin(now * 1.2) * .008
+  foam.scale.set(wave, 1, wave * OVAL)
+  ripple.scale.setScalar(1 + now % 3); ripple.material.opacity = .7 * (1 - now % 3 / 3)
+  for (const s of steam) {
+    const { a, r, o } = s.userData, k = (now * .16 + o) % 1
+    s.position.set(POOL.x + cos(a + k) * r, .3 + k * 3.2, POOL.z + sin(a + k) * r)
+    s.scale.setScalar(.22 + k * .5)
+    s.material.opacity = .24 * sin(k * PI)
+  }
+  outline.render(scene, camera)
+  for (const a of actors) label(a)
+  if (bag.open) drawPreview(dt)
+})
+window.game = { scene, camera, actors, me } // pro ladění v konzoli
+</script>
+</body>
+</html>

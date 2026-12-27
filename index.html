@@ -5,48 +5,107 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Capyland</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍊</text></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/grandstander@6.0.1/index.css">
 <style>
-  :root { --ink:#4b2318; --paper:#fff6e6; --red:#ef5f59; }
+  /* GUI je ze stejných věcí jako ostrov: dřevo, voda, závěsy noren. Barvy odpovídají materiálům ve scéně,
+     stíny mají ostrou hranu jako toon stínování. Mandarinková = „tvoje“ (jmenovka, oblečená věc). */
+  :root { --ink:#4b2318; --wall:#fff0d2; --wood:#c08552; --wood-lit:#dba873; --wood-shade:#96613f; --noren:#3f78b5; --noren-shade:#2f5c8f;
+          --water:#8fe3e0; --yours:#ffa63d; --yours-shade:#e8842a; --steam:#fffdf5;
+          --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='340' height='70' fill='none' stroke='%23a9713f' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M12 17c40-6 70 5 118 0M168 13c30 4 52 3 84-1M40 38c26 5 60-4 92 1M206 34c-9 0-9 11 3 11 14 0 16-17-3-17-22 0-24 23 1 23M262 40c22-4 40 3 66 0M8 56c30 3 44-2 70 0M118 58c34-3 48 3 80 1'/%3E%3C/svg%3E") }
   * { box-sizing:border-box }
   body { margin:0; height:100dvh; overflow:hidden; background:#9fdcea; color:var(--ink);
-         font:700 15px/1.3 ui-rounded,"Arial Rounded MT Bold",Nunito,system-ui,sans-serif }
+         font:600 15px/1.3 "Grandstander Variable",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif }
   canvas { display:block; touch-action:none; cursor:pointer }
+  button { padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer }
+  :focus-visible { outline:3px solid #1f5f99; outline-offset:3px }
+
+  /* Jmenovky a bubliny */
   .tag { position:fixed; left:0; top:0; pointer-events:none; width:0 }
-  .tag b { position:absolute; transform:translateX(-50%); white-space:nowrap; font-size:13px; color:#fff;
-           text-shadow:0 0 3px var(--ink),0 0 3px var(--ink),0 0 3px var(--ink) }
-  .tag p { position:absolute; bottom:0; transform:translateX(-50%); margin:0; padding:8px 13px; width:max-content;
-           max-width:230px; overflow-wrap:anywhere; text-align:center; background:#fff; border:3px solid var(--ink); border-radius:18px }
-  .tag p::after { content:""; position:absolute; left:50%; bottom:-9px; width:11px; height:11px; background:#fff;
+  .tag:has(p:not([hidden])) { z-index:1 } /* bublina nad cizí jmenovky */
+  .tag b { position:absolute; transform:translateX(-50%); padding:2px 8px 1px; white-space:nowrap; font-size:13px; line-height:1.2; font-weight:700;
+           background:#f3d3a2; border:2px solid var(--ink); border-radius:6px; box-shadow:inset 0 -3px #dcb07a }
+  .tag.mine b { background:var(--yours); box-shadow:inset 0 -3px var(--yours-shade) }
+  .tag p { position:absolute; bottom:0; transform:translateX(-50%); transform-origin:0 100%; margin:0; padding:9px 15px 11px; width:max-content;
+           max-width:230px; overflow-wrap:anywhere; text-align:center; background:var(--steam); border:3px solid var(--ink); border-radius:20px;
+           box-shadow:inset 0 -5px #e6dcc8; animation:pop .2s ease-out }
+  .tag p::after { content:""; position:absolute; left:50%; bottom:-9px; width:12px; height:12px; background:#e6dcc8;
            border:solid var(--ink); border-width:0 3px 3px 0; transform:translateX(-50%) rotate(45deg) }
-  form { position:fixed; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; gap:8px;
-         width:min(620px,calc(100vw - 24px)); padding:9px; background:var(--paper); border:3px solid var(--ink); border-radius:24px }
-  input { flex:1; min-width:0; padding:0 14px; border:2px solid #d9b993; border-radius:14px; background:#fff; color:inherit; font:inherit; font-size:16px }
-  button { min-width:44px; height:44px; border:0; border-radius:14px; background:#f3dcb8; color:inherit; font:inherit; font-size:20px; cursor:pointer }
-  button:hover { background:#ffd08a }
-  form button { flex:none; width:clamp(44px,12vw,56px); height:clamp(44px,12vw,56px); padding:3px }
-  form img { display:block; width:100%; height:100% }
-  button[type=submit] { background:var(--red) }
-  button[type=submit]:hover { background:#ff7d74 }
-  dialog { width:min(940px,calc(100vw - 24px)); height:min(660px,calc(100dvh - 24px)); max-height:none; padding:20px; overflow:hidden; color:inherit;
-           background:var(--paper); border:4px solid var(--ink); border-radius:28px }
-  dialog[open] { display:grid; grid-template:minmax(0,1fr) / 43% minmax(0,1fr); gap:20px }
-  dialog::backdrop { background:#4b231866 }
-  #preview { flex:1; width:100%; min-height:0; background:#bfe8ee; border-radius:20px; cursor:grab }
+  @keyframes pop { from { scale:.5 } 70% { scale:1.06 } }
+
+  /* Lišta: prkno a kádě */
+  form { --tub:70px; position:fixed; z-index:2; left:50%; bottom:max(14px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:10px;
+         width:min(660px,calc(100vw - 20px)); padding:9px 14px 13px; background:var(--grain) var(--wood); border:3px solid var(--ink); border-radius:12px;
+         box-shadow:inset 0 3px var(--wood-lit),inset 0 -6px var(--wood-shade) }
+  form button { position:relative; flex:none; width:var(--tub); height:var(--tub); margin-top:-30px; background:var(--water); border-radius:50% }
+  form button::before, form button::after { content:""; position:absolute; inset:0; border:6px solid var(--wood-lit); border-radius:50%;
+         box-shadow:0 0 0 3px var(--ink),inset 0 0 0 2.5px var(--ink) }
+  form button::after { clip-path:inset(56% -4px -4px); border-color:#cf9760; /* přední okraj a hladina zakrývají kapybaru */
+         background:linear-gradient(transparent 76%,#fff 76% 80%,var(--water) 80%) }
+  form img { position:absolute; left:-3%; bottom:14%; width:106%; height:106%; border-radius:0 0 50% 50%; transition:translate .14s ease-out }
+  form button:hover img { translate:0 -4px }
+  form button:active img { translate:0 11px }
+  form button[type=submit], form button[type=submit]::after { background:var(--yours) }
+  form button[type=submit]::after { background:none }
+  form button[type=submit] img { left:12%; bottom:14%; width:76%; height:76%; border-radius:0 }
+  form button[type=submit]:hover img { translate:3px -3px }
+  form button[type=submit]:active img { translate:9px -9px }
+  form :focus-visible { outline-color:#fff; outline-offset:5px }
+  input { flex:1; min-width:0; height:44px; padding:5px 14px 0; border:3px solid var(--ink); border-radius:9px; background:var(--steam);
+         box-shadow:inset 0 4px #e6dcc8; color:inherit; font:inherit; font-size:16px }
+  input::placeholder { color:#8a6248; opacity:1 }
+  form input:focus-visible { outline-offset:0 }
+
+  /* Šatna: stěna lázní, noren nad vchodem, okno na ostrov a police */
+  dialog { width:min(960px,calc(100vw - 56px)); height:min(650px,calc(100dvh - 60px)); max-width:none; max-height:none; padding:98px 34px 28px; overflow:visible; color:inherit;
+         background:var(--wall); border:3px solid var(--ink); border-radius:10px; box-shadow:inset 0 0 0 9px var(--wood),inset 0 0 0 12px var(--ink) }
+  dialog[open] { display:grid; grid-template:minmax(0,1fr) / 41% minmax(0,1fr); gap:34px }
+  dialog::backdrop { background:#2b445999 }
+  .noren { position:absolute; inset:-14px -16px auto; display:flex; gap:4px; height:98px; margin:0; padding:11px 32px 0; font-size:46px; line-height:1; font-weight:800; color:var(--steam) }
+  .noren::before { content:""; position:absolute; z-index:1; inset:0 0 auto; height:19px; background:var(--wood); border:3px solid var(--ink); border-radius:10px; box-shadow:inset 0 3px var(--wood-lit),inset 0 -4px var(--wood-shade) }
+  .noren span { flex:1; display:grid; place-items:center; padding-top:16px; background:var(--noren); border:3px solid var(--ink); border-radius:0 0 7px 7px;
+         box-shadow:inset 0 -7px var(--noren-shade); transform-origin:50% 0; animation:sway .95s ease-out backwards }
+  .noren span:nth-child(2) { animation-delay:.05s } .noren span:nth-child(3) { animation-delay:.1s }
+  .noren span:nth-child(4) { animation-delay:.15s } .noren span:nth-child(5) { animation-delay:.2s }
+  @keyframes sway { from { transform:skewX(16deg) scaleY(.82) } 35% { transform:skewX(-9deg) } 62% { transform:skewX(5deg) } 82% { transform:skewX(-2deg) } }
+  .mirror { display:flex; flex-direction:column; min-height:0; padding:9px 9px 0; text-align:center }
+  .mirror p { margin:18px 0 0; font-size:14px }
+  #preview { flex:1; width:100%; min-height:0; border-radius:4px; cursor:grab; box-shadow:0 0 0 3px var(--ink),0 0 0 9px var(--wood),0 0 0 12px var(--ink);
+         background:radial-gradient(30% 3.4% at 51% 91.5%,#6fa553 98%,#0000),radial-gradient(60% 12% at 50% 92%,#8fd06a 99%,#0000),
+                    radial-gradient(72% 16% at 50% 93%,#f6dca4 99%,#0000),radial-gradient(82% 19% at 50% 93.5%,#d8f6f7 99%,#0000),linear-gradient(#c4ecf3 60%,#58c4dc 60%) }
   #preview:active { cursor:grabbing }
-  .me, .wardrobe { display:flex; flex-direction:column; min-height:0; text-align:center }
-  .wardrobe { text-align:left }
-  #slots { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 10px 4px 0; scrollbar-width:thin; scrollbar-color:#d9a86c transparent }
-  .me p { margin:8px 0 0; font-size:13px; opacity:.75 }
-  h2 { margin:0 48px 12px 0; font-size:22px }
-  h3 { margin:14px 0 6px; font-size:15px }
+  #slots { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:0 12px 0 4px; scrollbar-width:thin; scrollbar-color:var(--wood) transparent }
+  h3 { margin:14px 0 4px; font-size:19px; font-weight:700 }
   h3:first-child { margin-top:0 }
-  .items { display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:8px }
-  .items button { height:auto; padding:4px 4px 7px; border:3px solid transparent; font-size:12px; line-height:1.2 }
-  .items button[aria-pressed=true] { background:#fff; border-color:var(--red) }
-  .items img { display:block; width:72px; height:72px; margin:0 auto 2px }
-  #close { position:absolute; top:14px; right:14px }
-  @media (max-width:600px) { dialog[open] { grid-template:42% minmax(0,1fr) / 1fr; gap:12px } .me p { display:none } }
-  :focus-visible { outline:3px solid #2d7fb8; outline-offset:2px }
+  .items { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); grid-auto-rows:126px;
+         background:repeating-linear-gradient(#0000 0 78px,var(--ink) 78px 80px,var(--wood-lit) 80px 83px,var(--wood) 83px 87px,var(--wood-shade) 87px 90px,var(--ink) 90px 92px,#0000 92px 126px) }
+  .items button { display:flex; flex-direction:column; align-items:center; line-height:1.1; font-size:13px }
+  .items img { width:78px; height:78px; margin-bottom:17px; transition:translate .14s ease-out }
+  .items button:hover img { translate:0 -4px }
+  .items span { padding:3px 7px 1px; border:2px solid transparent; border-radius:6px }
+  .items [aria-pressed=true] img { background:radial-gradient(circle at 50% 58%,#ffd08a 35px,#0000 36px) }
+  .items [aria-pressed=true] span { background:var(--yours); border-color:var(--ink) }
+  .items :focus-visible { outline-offset:-3px; border-radius:8px }
+  #close { position:absolute; z-index:2; top:-26px; right:-24px; display:grid; place-items:center; width:48px; height:48px; background:var(--wood-lit);
+         border:3px solid var(--ink); border-radius:50%; box-shadow:inset 0 -5px var(--wood) }
+  #close:hover { background:var(--yours) }
+  #close:focus-visible { outline-color:#fff }
+  #close:active { translate:0 2px }
+
+  @media (max-width:600px) {
+    form { --tub:58px; flex-wrap:wrap; gap:8px 12px }
+    input { flex-basis:60% }
+    form button[type=submit] { margin-top:0; --tub:50px }
+    dialog { width:calc(100vw - 40px); padding:80px 24px 20px }
+    dialog[open] { grid-template:36% minmax(0,1fr) / 1fr; gap:22px }
+    .noren { height:80px; padding-inline:26px; font-size:34px }
+    .mirror p { display:none }
+    #slots { padding-right:6px }
+    .items { grid-template-columns:repeat(auto-fill,minmax(76px,1fr)) }
+    .items button { font-size:12px }
+    .items span { padding-inline:3px }
+  }
+  @media (max-height:480px) { dialog { padding-top:72px } .noren { height:70px; font-size:30px } .mirror p { display:none } }
+  @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important } }
 </style>
 <script type="importmap">{"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
@@ -54,16 +113,17 @@
 </head>
 <body>
 <form>
-  <button type="button" id="open" title="Moje kapybara" aria-label="Moje kapybara – inventář"><img src="assets/icons/bag.webp" alt=""></button>
+  <button type="button" id="open" title="Šatna" aria-label="Šatna"><img src="assets/icons/bag.webp" alt=""></button>
   <button type="button" id="wave" title="Zamávat" aria-label="Zamávat"><img src="assets/icons/wave.webp" alt=""></button>
   <button type="button" id="dance" title="Tancovat" aria-label="Tancovat"><img src="assets/icons/dance.webp" alt=""></button>
   <input maxlength="80" placeholder="Napiš něco…" aria-label="Zpráva" autocomplete="off">
   <button type="submit" title="Říct" aria-label="Říct"><img src="assets/icons/send.webp" alt=""></button>
 </form>
 <dialog id="bag" closedby="any" aria-labelledby="bag-title">
-  <div class="me"><canvas id="preview"></canvas><p>Tažením ji otočíš</p></div>
-  <div class="wardrobe"><h2 id="bag-title">Moje kapybara</h2><div id="slots"></div></div>
-  <button type="button" id="close" aria-label="Zavřít">✕</button>
+  <h2 id="bag-title" class="noren" aria-label="Šatna"><span>Š</span><span>A</span><span>T</span><span>N</span><span>A</span></h2>
+  <div class="mirror"><canvas id="preview"></canvas><p>Tažením kapybaru otočíš</p></div>
+  <div id="slots"></div>
+  <button type="button" id="close" aria-label="Zavřít" autofocus><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4l14 13M17 3L4 17"/></svg></button>
 </dialog>
 <script type="module">
 import * as THREE from 'three'
@@ -365,9 +425,15 @@ function lantern(x, z) {
   const roof = (w, h, y) => { const m = add(g, new THREE.CylinderGeometry(w * .42, w, h, 4, 1).rotateY(PI / 4), '#4f7f95', 0, y, 0, [1, 1, .74]); return m }
   roof(4.9, 1.2, 3.25); roof(2.5, .9, 4.2)
   const cv = Object.assign(document.createElement('canvas'), { width: 256, height: 128 }), c = cv.getContext('2d')
-  c.fillStyle = '#fff6e6'; c.fillRect(0, 0, 256, 128)
-  c.fillStyle = '#4b2318'; c.font = '800 62px ui-rounded, "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.fillText('LÁZNĚ', 128, 88)
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace
+  const map = new THREE.CanvasTexture(cv), font = '800 76px "Grandstander Variable", ui-rounded, sans-serif'
+  map.colorSpace = THREE.SRGBColorSpace
+  const paint = () => {
+    c.fillStyle = '#fff6e6'; c.fillRect(0, 0, 256, 128)
+    c.fillStyle = '#4b2318'; c.font = font; c.textAlign = 'center'; c.fillText('LÁZNĚ', 128, 94)
+    map.needsUpdate = true
+  }
+  paint()
+  document.fonts.load(font, 'LÁZNĚ').then(paint, () => {}) // plátno na webové písmo samo nepočká
   add(g, new THREE.BoxGeometry(2, 1, .14), toon('#ffffff', { map }), 0, 3.25, 2.95)
   for (const x of [-2.2, 0, 2.2]) solid.push({ x: 6.3 + x * cos(.35), z: -8.6 + x * sin(.35), r: 2.8 })
 }
@@ -382,7 +448,7 @@ for (let i = 0; i < 46; i++) { // tráva a kytky
 const actors = []
 function actor(name, x, z, { fur, hat = 'none', face = 'none', body = 'none', npc = true } = {}) {
   const c = capybara(fur), el = document.createElement('div')
-  el.className = 'tag'
+  el.className = npc ? 'tag' : 'tag mine'
   el.append(document.createElement('p'), document.createElement('b'))
   el.firstChild.hidden = true
   el.lastChild.textContent = name
@@ -487,11 +553,13 @@ function buildBag() { // až při prvním otevření: vlastní malé plátno s k
     for (const id in ITEMS[slot]) {
       c.wear({ hat: 'none', face: 'none', body: 'none', [slot]: id })
       c.animate(0, 0, false)
-      slot === 'body' ? shoot(72, 72, .85, 4.6) : shoot(72, 72, 1.8, 4)
+      slot === 'body' ? shoot(78, 78, .93, 4.6) : shoot(78, 78, 1.8, 4)
       const b = document.createElement('button'), img = new Image()
       img.src = r.domElement.toDataURL(); img.alt = ''
       b.type = 'button'
-      b.append(img, ITEMS[slot][id])
+      const tag = document.createElement('span')
+      tag.textContent = ITEMS[slot][id]
+      b.append(img, tag)
       b.setAttribute('aria-pressed', outfit[slot] === id)
       b.onclick = () => {
         outfit[slot] = id
@@ -509,7 +577,7 @@ function buildBag() { // až při prvním otevření: vlastní malé plátno s k
   $('preview').onpointermove = e => { if (e.buttons) { c.root.rotation.y += (e.clientX - x) * .012; x = e.clientX } }
   drawPreview = dt => {
     c.animate(dt, now, false)
-    shoot($('preview').clientWidth, $('preview').clientHeight, 1.27, 6.7)
+    shoot($('preview').clientWidth, $('preview').clientHeight, 1.2, 7.1)
   }
 }
 function openBag() {

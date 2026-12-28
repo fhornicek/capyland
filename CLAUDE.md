@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Capyland je 3D hra v prohlížeči ve stylu Club Penguin, ale s kapybarami: roztomilý kreslený ostrov, kde se chatuje, plave, obléká a hrají minihry o yuzu. Texty v UI, komentáře i commity jsou česky.
+Capyland je 3D hra v prohlížeči ve stylu Club Penguin, ale s kapybarami: roztomilý kreslený ostrov, kde se chatuje, plave, obléká, zařizuje vlastní nora a hrají minihry o yuzu. Texty v UI, komentáře i commity jsou česky.
 
 ## Spuštění a ověření
 
@@ -17,7 +17,7 @@ Otevření dvojklikem (`file://`) musí fungovat dál, proto žádné vlastní s
 
 Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké obrazovce, na mobilu (~360 × 740) i na nízkém okně (~844 × 390). Screenshoty patří do `.playwright-mcp/` (je v `.gitignore`).
 
-- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `enter('river')`, `begin()`, `mini`, `run`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
+- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `enter('river')`, `begin()`, `mini`, `run`, `goHome()`, `goOut()`, `build(true)`, `take('kotatsu')`, `den`, `FURN`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
 - Test přepisuje uloženou hru v `localStorage` (`capyland-save`, `capyland-outfit`, `capyland-music`), tak si ji předem odlož a pak vrať.
 - Skutečná myš nad oknem testu hýbe kapybarou. Události s `isTrusted` je potřeba během testu zahodit.
 - Minihru jde odehrát zrychleně: ve smyčce volat `game.mini.stage.step(game.run, 1 / 60, true)`. Robotovi na to slouží `stage.things` (řeka) a `stage.top` (věž). Po změně trati v `plan()` ověř na desítkách jízd, že se dá projet bez nárazu.
@@ -26,7 +26,7 @@ Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké 
 
 ## Jak je soubor poskládaný
 
-CSS, HTML lišty a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, uložená hra, postavy, ovládání, hudba, minihry (společný základ, řeka, věž), šatna a obchod, pohyb, popisky, hlavní smyčka.
+CSS, HTML lišty, zařizování a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, katalog nábytku, uložená hra, postavy, ovládání, hudba, minihry (společný základ, řeka, věž), domov (modely, nora, zařizování), šatna a obchod, pohyb, popisky, hlavní smyčka.
 
 ### Vzhled
 
@@ -86,6 +86,16 @@ Minihra běží ve vlastní scéně místo ostrova: dokud je `mini` nastavené, 
 - **Řeka** (`makeRiver`): `plan()` skládá řádky překážek a v každém nechá volný pruh, do kterého se dá stihnout dojet. **Věž** (`makeTower`): kapybary jsou slité modely a klonují se, takže jich může být libovolně.
 - Odměny jsou schválně bez trestů: žádné ztracené série ani odpočty, které by hráče nutily se vracet.
 
+### Domov
+
+Hráčova nora běží ve vlastní scéně jako minihra: dokud je `inHome`, smyčka volá jen `playDen()` a ostrov stojí. Vchází se dveřmi `buildBurrow()` v sakurové aleji nebo tlačítkem s domečkem. Chodí v ní přímo `me` přestěhovaný do scény `den.scene`, proto fungují zprávy, emoty i šatna. Venku se `me` vrátí tam, odkud přišel.
+
+- **Pokoj** je mřížka `ROOM` 12 × 8 polí. Pramen (`POOL`) a místo u dveří (`DOOR`) zůstávají volné. Jestli se věc vejde, rozhoduje jen `fits()`; koberce, nábytek a věci na zeď se navzájem nepřekáží.
+- **Uložené** je to v `save.home`: `have` (kolik čeho hráč má), `put` (co kde stojí), `paper` a `floor`. Při načtení to prochází přes `cleanHome()`.
+- **Zařizování** (`build()`): `take(id)` věc postaví z truhly, nebo na zkoušku (`trial`). Zkoušená věc se do uložené hry nedostane, dokud se nezaplatí.
+- **Cesta** se tady na rozdíl od ostrova hledá (`route()`), protože nábytek dokáže udělat bludiště.
+- **Mazlíčci** v noře jsou všichni, které hráč má; na ostrově chodí jen ten nasazený.
+
 ## Jak něco přidat
 
 **Věc na ostrov**, v `buildSquare`, `buildRiver`, `buildMarket`, `buildBeach` nebo `buildNature`:
@@ -102,13 +112,15 @@ Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `bou
 
 **Minihra:** řádek v `GAMES` (název, návod, jednotky, medaile, výhra, soupeři), záznam v `save.games` a funkce `make()`, která vrátí `{ scene, camera, hero, fit, start, step }` a podle ovládání `aim(e)` nebo `tap()`. Věci z ostrova se do ní berou přes `model(() => tree(0, 0, 1, 'sakura', true))`, pak `.clone()`. K dispozici je `newStage`, `sparks`, `board`, `buoy`, `pop` a `tone` (zvuk bez souboru).
 
+**Nábytek:** řádek ve `FURN` (název, záložka, cena, počet polí, případně `seat`, kam si kapybara sedne) a model pod stejným klíčem ve `FURN_LOOK`, stěna nebo podlaha má místo modelu vzor v `PATTERNS`. Střed věci je v nule a čelo k +z. Obrázek na kartičku se vyfotí sám.
+
 **Postava:** `actor(jméno, x, z, { zone, fur, hat, face, body, pet, still, turn })` a hlášky v `ZONES`.
 
 **Oblečení:**
 
 - Čepice a brýle: řádek v `ITEMS` a model se stejným klíčem ve `wearables` uvnitř `capybara()`.
 - Mikina: řádek v `ITEMS.body` a barva v `HOODIES` (všechny mikiny sdílejí jeden model).
-- Mazlíček: řádek v `ITEMS.pet` a model ve `wear()`; zatím umí jen kačenku.
+- Mazlíček: řádek v `ITEMS.pet`, model v `PETS` a v `makeDen()` rychlost v `PACE`, zvuk v `cuddle()` a poskakování ve `step()`.
 - Cena v `PRICE`. Co cenu nemá, v obchodě není a hráč to musí dostat jinak, jako mandarinku od Babičky Yuzu.
 
 ## Konvence

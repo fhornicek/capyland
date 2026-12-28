@@ -742,8 +742,8 @@ function groundMesh() {
 }
 function waterMesh(geo, y, field, [shallow, middle, deep, glint], clear, parent = scene) {
   const m = new THREE.ShaderMaterial({ uniforms: world, transparent: true, depthWrite: false,
-    vertexShader: 'varying vec3 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `varying vec3 vAt; ${GLSL}
+    vertexShader: 'varying vec3 vAt, vIn; void main() { vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; vIn = position; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vAt, vIn; ${GLSL}
       void main() {
         vec2 p = vAt.xz; float s = ${field}, t = time; if (s < -.35) discard; // s = jak daleko od břehu
         vec2 w = p + .5 * vec2(noise(p * .6 + t * .3), noise(p * .6 + 9. - t * .26));
@@ -1134,7 +1134,7 @@ function smoke(n, x, y, z, { r = .3, rise = 3, size = .22, grow = .5, alpha = .2
     s.scale.setScalar(size + k * grow)
     s.material.opacity = alpha * sin(k * PI)
   }))
-  for (const s of list) s.renderOrder = 2
+  for (const s of list) { s.renderOrder = 2; s.raycast = () => {} } // klikne se skrz páru
 }
 function roof(g, w, d, h, y, color = '#5b8aa3', lift = .4) { // prohnutá tašková střecha
   const dim = new THREE.Color(color).multiplyScalar(.72), lit = new THREE.Color(color).lerp(new THREE.Color('#bfe0ea'), .22), base = new THREE.Color(color)
@@ -1623,7 +1623,7 @@ function buildIsland() {
 
 // ── Domov: co se dá koupit ──────────────────────────────────────────────────
 // Pokoj je mřížka 12 × 8 polí. w, d = kolik polí věc zabere. Nová věc = řádek sem a model pod stejným klíčem ve FURN_LOOK (u stěn a podlah v PATTERNS).
-const ROOM = { w: 12, d: 8 }, POOL = { x: 8, z: 0, w: 4, d: 3 }, DOOR = { x: 0, z: 0, w: 3, d: 1 } // jezírko a místo u dveří zůstávají volné
+const ROOM = { w: 12, d: 8 }, DOOR = { x: 0, z: 0, w: 3, d: 1 } // místo u dveří zůstává volné
 const TABS = { sit: 'Posezení', deco: 'Věci', rug: 'Koberce', wall: 'Na zeď', paper: 'Stěny', floor: 'Podlaha' }
 const FURN = {
   // seat = kam si kapybara sedne nebo lehne, od středu věci
@@ -1632,6 +1632,7 @@ const FURN = {
   tubchair: { name: 'Křeslo ze sudu', tab: 'sit', price: 45, w: 2, d: 2, seat: { x: 0, y: .42, z: .1 } },
   futon: { name: 'Futon', tab: 'sit', price: 60, w: 2, d: 3, seat: { x: 0, y: .62, z: .8, lean: -1.02 } },
   hammock: { name: 'Houpací síť', tab: 'sit', price: 90, w: 4, d: 2, seat: { x: 1.05, y: 1.12, z: 0, turn: PI / 2, lean: -1.2 } },
+  spring: { name: 'Horký pramen', tab: 'sit', price: 150, w: 4, d: 3 }, // koupání řeší makeDen()
   table: { name: 'Čajový stolek', tab: 'deco', price: 35, w: 2, d: 2 },
   kotatsu: { name: 'Kotatsu', tab: 'deco', price: 80, w: 3, d: 2 },
   shelf: { name: 'Knihovna', tab: 'deco', price: 55, w: 2, d: 1 },
@@ -1676,7 +1677,7 @@ function area(e) { // pole, která věc zabírá; otočená o čtvrt otáčky m�
 function fits(list, e) { // vejde se věc do pokoje a nestojí v ničem jiném?
   const a = area(e), hit = b => a.x < b.x + b.w && b.x < a.x + a.w && a.z < b.z + b.d && b.z < a.z + a.d, layer = id => ({ rug: 1, wall: 2 })[FURN[id].tab] ?? 0, mine = layer(e.id)
   if (a.x < 0 || a.z < 0 || a.x + a.w > ROOM.w || a.z + a.d > ROOM.d) return false
-  if (mine === 2 ? a.x < DOOR.w : hit(POOL) || !mine && hit(DOOR)) return false
+  if (mine === 2 ? a.x < DOOR.w : !mine && hit(DOOR)) return false
   return !list.some(o => o !== e && layer(o.id) === mine && hit(area(o))) // koberec smí ležet pod nábytkem
 }
 function cleanHome(raw) { // z uložené hry vezme jen to, co dává smysl
@@ -2430,7 +2431,7 @@ function makeTower() {
 }
 
 // ── Domov: modely nábytku ───────────────────────────────────────────────────
-const PAINT = toon('#ffffff', { vertexColors: true }), CREAM = '#fff6e6'
+const PAINT = toon('#ffffff', { vertexColors: true }), CREAM = '#fff6e6', BATH = .44 // výška hladiny v prameni
 const PETS = { // mazlíčci, kreslí se do skupiny g; dívají se k +z
   duck: g => duck(g, 0, 0, 0, 1.15),
   turtle: g => {
@@ -2488,6 +2489,12 @@ const FURN_LOOK = { // střed věci je v nule, stojí na y = 0 a čelem k +z; v�
   hammock(g) {
     for (const s of [-1, 1]) { add(g, rod(.09, .12, 1.9, 10), DARKWOOD, s * 1.78, .95, 0).rotation.z = -s * .1; add(g, box(.3, .1, 1.2), WOOD, s * 1.7, .05, 0); add(g, ball, '#ffcb5c', s * 1.88, 1.92, 0, [.12, .12, .12]); for (const z of [-.55, 0, .55]) add(g, horn([[s * 1.84, 1.72, 0], [s * 1.36, 1.17, z]], .02, .02, 4), '#e8d3a8') }
     add(g, slab((u, v) => { const x = (u - .5) * 2.8, k = 1 - (x / 1.4) ** 2; return [x, 1.16 - .62 * k + .22 * (2 * v - 1) ** 2 * k, (v - .5) * 1.25] }, 36, 10, .05, u => ['#ffb347', '#fff6e6', '#6fc3c0', '#fff6e6'][floor(u * 15.99) % 4]), PAINT)
+  },
+  spring(g) {
+    for (let i = 0; i < 17; i++) { const a = i / 17 * 2 * PI, s = .36 + i * 7 % 5 * .035; boulder(cos(a) * 1.72, sin(a) * 1.24, s, i % 4 === 1, -.03) }
+    add(g, new THREE.CircleGeometry(1, 36).rotateX(-PI / 2), thin('#4fa9ab'), 0, .12, 0, [1.66, 1, 1.2])
+    add(g, rod(.11, .13, 1.2, 10), '#7fae52', 1.72, 1.2, -1.3); add(g, rod(.08, .1, 1.1, 10), '#93c062', 1.3, 1.62, -1.05).rotation.set(.3, .5, 1.35); add(g, horn([[.86, 1.5, -.8], [.72, 1.2, -.72], [.7, .44, -.7]], .05, .08, 10), flat('#d8fbf6'))
+    waterMesh(new THREE.PlaneGeometry(3.6, 2.7), BATH, 'length(vIn.xz / vec2(1.6, 1.13)) > 1. ? -1. : 1.6 * (1.16 - length(vIn.xz / vec2(1.6, 1.13)))', ['#a9efe4', '#86ddd9', '#6fcfd0', '#e9fffa'], .72, g)
   },
   table(g) {
     add(g, rod(.86, .82, .11, 32), WOOD, 0, .52, 0); add(g, rod(.74, .74, .02, 32), PLANK, 0, .585, 0)
@@ -2672,7 +2679,7 @@ $('out').onclick = () => den.exit()
 $('edit').onclick = () => build(true)
 
 function makeDen() {
-  const { stage, lightAt } = newStage('#bfe8f0'), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 190), WATER = .44, beat = [], home = save.home
+  const { stage, lightAt } = newStage('#bfe8f0'), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 190), beat = [], home = save.home
   const hill = x => 4.35 + .95 * cos(x * .3) + .14 * sin(x * 1.3 + 1), grass = (a, b) => noise(a, b) > .5 ? '#93d063' : '#7cc057'
   cam.rotation.x = -VIEW.tilt
   lightAt(0, 0, 0)
@@ -2701,16 +2708,9 @@ function makeDen() {
     const down = n => { const o = g.children.at(-1); o.position.y = n; return o }
     tree(3.4, -5.1, .82, 'yuzu', true); g.children.filter(o => o.position.z === -5.1).forEach(o => { o.position.y = hill(3.4) })
     bush(-3.9, -4.95, .8, 'hydrangea'); down(hill(-3.9) + .05); bush(.2, -5, .6, 'green'); down(hill(.2) + .1); bush(6, -5, .62, 'green'); down(hill(6) + .1)
-    // komín a pramen
     add(g, rod(.36, .42, 1.1, 14), '#b9b5ae', -1.7, hill(-1.7) + .6, -5); add(g, new THREE.TorusGeometry(.38, .09, 8, 22).rotateX(PI / 2), '#a5a29d', -1.7, hill(-1.7) + 1.15, -5)
-    for (let i = 0; i < 17; i++) { const a = i / 17 * 2 * PI, s = .36 + i * 7 % 5 * .035; boulder(4 + cos(a) * 1.72, -2.5 + sin(a) * 1.24, s, i % 4 === 1, -.03) }
-    add(g, new THREE.CircleGeometry(1, 36).rotateX(-PI / 2), thin('#4fa9ab'), 4, .12, -2.5, [1.66, 1, 1.2])
-    add(g, rod(.11, .13, 1.2, 10), '#7fae52', 5.72, 1.2, -3.8); add(g, rod(.08, .1, 1.1, 10), '#93c062', 5.3, 1.62, -3.55).rotation.set(.3, .5, 1.35); add(g, horn([[4.86, 1.5, -3.3], [4.72, 1.2, -3.22], [4.7, .44, -3.2]], .05, .08, 10), flat('#d8fbf6'))
   }))
-  const pool = add(stage, new THREE.CircleGeometry(1, 30).rotateX(-PI / 2), flat('#ffffff', { visible: false }), 4, WATER, -2.5, [1.7, 1, 1.25]) // jen na klikání
-  waterMesh(new THREE.PlaneGeometry(3.6, 2.7).translate(4, 2.5, 0), WATER, 'length((p - vec2(4., -2.5)) / vec2(1.6, 1.13)) > 1. ? -1. : 1.6 * (1.16 - length((p - vec2(4., -2.5)) / vec2(1.6, 1.13)))', ['#a9efe4', '#86ddd9', '#6fcfd0', '#e9fffa'], .72, stage)
-  smoke(9, 4, WATER, -2.5, { r: 1.1, rise: 2.2, size: .16, grow: .3, parent: stage, beat }); smoke(5, -1.7, hill(-1.7) + 1.2, -5, { r: .1, rise: 2.4, size: .22, grow: .5, alpha: .55, speed: .13, parent: stage, beat })
-  const bobs = [[3.1, -2.9], [4.9, -1.9]].map(([x, z]) => { const m = model(g => { add(g, ball, YUZU, 0, 0, 0, [.18, .17, .18]); add(g, bead, LEAF, .04, .16, 0, [.09, .025, .05]) }); m.position.set(x, WATER, z); stage.add(m); return m })
+  smoke(5, -1.7, hill(-1.7) + 1.2, -5, { r: .1, rise: 2.4, size: .22, grow: .5, alpha: .55, speed: .13, parent: stage, beat })
   const cloud = model(g => { for (const [x, y, r] of [[0, 0, 1], [1, -.15, .75], [-1.05, -.12, .8], [.4, .42, .7], [-.45, .35, .62]]) add(g, puff, thin('#fffdf8'), x, y, 0, [r * 1.25, r * .72, r * .7]) })
   cloud.traverse(o => { o.receiveShadow = o.castShadow = false })
   const clouds = Array.from({ length: 12 }, (_, i) => { const m = cloud.clone(); m.scale.setScalar(.8 + i % 3 * .45); stage.add(m); return { m, x: i * 9.7 % 44, y: -26 + i * 3.3 } })
@@ -2734,6 +2734,13 @@ function makeDen() {
 
   // Věci: e = { id, x, z, r } z uložené hry a k ní model m; e.trial = jen na zkoušku, ještě není koupená
   let things = [], busy = new Uint8Array(ROOM.w * ROOM.d), pets = [], drag = null
+  const bob = model(g => { add(g, ball, YUZU, 0, 0, 0, [.18, .17, .18]); add(g, bead, LEAF, .04, .16, 0, [.09, .025, .05]) })
+  function setUp(e) { // model věci na její místo; pramen dostane páru a plovoucí yuzu
+    e.m = look(e.id).clone(); settleDown(e); stage.add(e.m)
+    if (e.id !== 'spring') return
+    smoke(9, 0, BATH, 0, { r: 1.1, rise: 2.2, size: .16, grow: .3, parent: e.m, beat: e.beat = [] })
+    for (const [x, z] of [[-.9, -.4], [.9, .6]]) { const b = bob.clone(); b.position.set(x, BATH, z); e.m.add(b); e.beat.push(() => { b.position.y = BATH + .02 + sin(now * 1.5 + x * 2) * .03 }) }
+  }
   const middle = e => { const a = area(e); return new THREE.Vector3(a.x + a.w / 2 - 6, 0, a.z + a.d / 2 - 4) }
   function settleDown(e) { // postaví model podle polí
     middle(e).toArray().forEach((n, i) => e.m.position.setComponent(i, n))
@@ -2742,7 +2749,7 @@ function makeDen() {
   }
   function survey() { // která pole jsou plná; kdo v nich zůstal stát, uhne
     busy.fill(0)
-    for (const a of [POOL, ...things.filter(e => !['rug', 'wall'].includes(FURN[e.id].tab)).map(area)]) for (let j = a.z; j < a.z + a.d; j++) for (let i = a.x; i < a.x + a.w; i++) busy[j * ROOM.w + i] = 1
+    for (const a of things.filter(e => !['rug', 'wall'].includes(FURN[e.id].tab)).map(area)) for (let j = a.z; j < a.z + a.d; j++) for (let i = a.x; i < a.x + a.w; i++) busy[j * ROOM.w + i] = 1
     for (const o of pets) if (o.seat?.bed) { o.seat = null; o.p.y = 0 }
     for (const o of [me, ...pets]) if (!o.seat && busy[cell(o.p)]) { const t = route(o.p, o.p); if (t.length) o.p.set(t.at(-1).x, 0, t.at(-1).z); o.trip = [] }
   }
@@ -2798,10 +2805,10 @@ function makeDen() {
     })
   }
   function idea(o) { // co bude mazlíček dělat dál
-    const beds = things.filter(e => e.id === 'petbed' && !pets.some(p => p !== o && p.seat?.bed === e)), k = random()
+    const springs = things.filter(e => e.id === 'spring'), beds = things.filter(e => e.id === 'petbed' && !pets.some(p => p !== o && p.seat?.bed === e)), k = random()
     o.wait = 2 + random() * 5
     if (beds.length && k < .3) { const e = beds[random() * beds.length | 0], m = middle(e); send(o, m, () => { o.seat = { x: m.x, z: m.z, y: .16, bed: e, nap: true }; o.wait = 9 + random() * 8 }) }
-    else if (o.id !== 'cat' && k < .5) { const a = random() * 6.3, x = 4 + cos(a) * .9, z = -2.5 + sin(a) * .55; send(o, new THREE.Vector3(x, 0, z), () => { o.seat = { x, z, y: WATER - .12, swim: true }; o.wait = 6 + random() * 7 }) }
+    else if (springs.length && o.id !== 'cat' && k < .5) { const e = springs[random() * springs.length | 0], m = middle(e), { w, d } = area(e), a = random() * 6.3, x = m.x + cos(a) * (w - 2.2) / 2, z = m.z + sin(a) * (d - 1.9) / 2; send(o, new THREE.Vector3(x, 0, z), () => { o.seat = { x, z, y: BATH - .12, swim: true, bed: e }; o.wait = 6 + random() * 7 }) }
     else if (k > .8 && !me.seat) send(o, me.p.clone().add(new THREE.Vector3(random() - .5, 0, 1).multiplyScalar(1.2)))
     else send(o, new THREE.Vector3(random() * 11 - 5.5, 0, random() * 7 - 3.5))
   }
@@ -2827,7 +2834,7 @@ function makeDen() {
       if (looks.medals) delete looks.medals // mohla přibýt medaile
       for (const e of things) stage.remove(e.m)
       things = home.put.map(e => ({ ...e }))
-      for (const e of things) { e.m = look(e.id).clone(); settleDown(e); stage.add(e.m) }
+      for (const e of things) setUp(e)
       me.p.set(-4.4, 0, -2.6); me.root.rotation.set(0, 0, 0, 'YXZ'); me.trip = []; me.then = null
       stage.add(me.root)
       gather(); survey()
@@ -2842,7 +2849,7 @@ function makeDen() {
       for (let z = 0; z < (f.tab === 'wall' ? 1 : ROOM.d); z++) for (let x = 0; x < ROOM.w; x++) all.push({ id, x, z, r: 0 })
       const e = all.filter(o => fits(things, o)).sort((a, b) => middle(a).distanceTo(new THREE.Vector3(0, 0, 1)) - middle(b).distanceTo(new THREE.Vector3(0, 0, 1)))[0]
       if (!e) return null
-      e.m = look(id).clone(); settleDown(e); stage.add(e.m); things.push(e); survey()
+      setUp(e); things.push(e); survey()
       return e
     },
     remove(e) { remove(e); survey(); store3() },
@@ -2856,7 +2863,7 @@ function makeDen() {
     paint(tab, id) { (tab === 'paper' ? paper : floorMesh).material = look(id) },
     down(e) {
       point(e)
-      const hits = pick.intersectObjects(building ? things.map(t => t.m) : [me.root, door, pool, ...pets.map(p => p.root), ...things.map(t => t.m)]), root = o => { while (o.parent !== stage) o = o.parent; return o }, hit = hits[0] && root(hits[0].object)
+      const hits = pick.intersectObjects(building ? things.map(t => t.m) : [me.root, door, ...pets.map(p => p.root), ...things.map(t => t.m)]), root = o => { while (o.parent !== stage) o = o.parent; return o }, hit = hits[0] && root(hits[0].object)
       const thing = things.find(t => t.m === hit), spot = point(e, thing && FURN[thing.id].tab === 'wall' ? WALL : FLOOR)
       if (building) {
         if (thing) { const a = area(thing); drag = { e: thing, x: spot.x + 6 - a.x, z: spot.z + 4 - a.z } }
@@ -2867,7 +2874,7 @@ function makeDen() {
       if (hit === me.root && !me.trip.length) return openBag()
       if (pet) return cuddle(pet)
       if (hit === door) return api.exit()
-      if (hit === pool) return send(me, hits[0].point, () => { me.seat = { x: clamp(hits[0].point.x, 3, 5), z: clamp(hits[0].point.z, -3, -2.1), y: WATER - .95, turn: 0, lean: 0, swim: true } })
+      if (thing?.id === 'spring') { const m = middle(thing), { w, d } = area(thing), q = hits[0].point, to = (v, c, n) => clamp(v, c - n / 2 + 1, c + n / 2 - 1); return send(me, q, () => { me.seat = { x: to(q.x, m.x, w), z: to(q.z, m.z, d), y: BATH - .95, turn: 0, lean: 0, swim: true } }) }
       if (thing?.id === 'gramophone') return send(me, middle(thing), () => $('music').click())
       if (thing && FURN[thing.id].seat) return send(me, middle(thing), () => { me.seat = seatOf(thing) })
       send(me, new THREE.Vector3(clamp(spot.x, -5.6, 5.6), 0, clamp(spot.z, -3.4, 3.6)))
@@ -2911,7 +2918,7 @@ function makeDen() {
         o.root.scale.y = q?.nap ? .82 + sin(now * 2) * .03 : 1 + sin(now * 3 + o.beat) * .012
       }
       for (const f of beat) f()
-      bobs.forEach((b, i) => { b.position.y = WATER + .02 + sin(now * 1.5 + i * 2) * .03 })
+      for (const e of things) e.beat?.forEach(f => f())
       for (const o of clouds) o.m.position.set((o.x + now * .3) % 44 - 22, o.y, -16)
 
       // vybraná věc

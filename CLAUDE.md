@@ -90,7 +90,7 @@ Minihra běží ve vlastní scéně místo ostrova: dokud je `mini` nastavené, 
 
 Hráčova nora běží ve vlastní scéně jako minihra: dokud je `inHome`, smyčka volá jen `playDen()` a ostrov stojí. Vchází se dveřmi `buildBurrow()` v sakurové aleji nebo tlačítkem s domečkem. Chodí v ní přímo `me` přestěhovaný do scény `den.scene`, proto fungují zprávy, emoty i šatna. Venku se `me` vrátí tam, odkud přišel.
 
-- **Pokoj** je mřížka `ROOM` 12 × 8 polí. Pramen (`POOL`) a místo u dveří (`DOOR`) zůstávají volné. Jestli se věc vejde, rozhoduje jen `fits()`; koberce, nábytek a věci na zeď se navzájem nepřekáží.
+- **Pokoj** je mřížka `ROOM` 12 × 8 polí. Místo u dveří (`DOOR`) zůstává volné. Na začátku je pokoj prázdný, i horký pramen (`spring`) se kupuje. Jestli se věc vejde, rozhoduje jen `fits()`; koberce, nábytek a věci na zeď se navzájem nepřekáží.
 - **Uložené** je to v `save.home`: `have` (kolik čeho hráč má), `put` (co kde stojí), `paper` a `floor`. Při načtení to prochází přes `cleanHome()`.
 - **Zařizování** (`build()`): `take(id)` věc postaví z truhly, nebo na zkoušku (`trial`). Zkoušená věc se do uložené hry nedostane, dokud se nezaplatí.
 - **Cesta** se tady na rozdíl od ostrova hledá (`route()`), protože nábytek dokáže udělat bludiště.

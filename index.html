@@ -1667,10 +1667,8 @@ const FURN = {
   checker: { name: 'Šachovnice', tab: 'floor', price: 50 },
   moss: { name: 'Mech', tab: 'floor', price: 80 },
 }
-const START = { // s čím se začíná
-  have: { nest: 1, cushion: 1, lamp: 1, stripes: 1, window: 1, clay: 1, planks: 1 }, paper: 'clay', floor: 'planks',
-  put: [{ id: 'nest', x: 1, z: 3, r: 0 }, { id: 'lamp', x: 0, z: 2, r: 0 }, { id: 'stripes', x: 4, z: 3, r: 0 }, { id: 'cushion', x: 5, z: 3, r: 0 }, { id: 'window', x: 4, z: 0, r: 0 }],
-}
+const START = { v: 1, have: { clay: 1, planks: 1 }, paper: 'clay', floor: 'planks', put: [] } // nora je na začátku prázdná
+const GIFTS = ['nest', 'cushion', 'lamp', 'stripes', 'window'] // ponytail: první verze je dávala zadarmo; ze starých uložených her se jednou odeberou, před vydáním smazat
 function area(e) { // pole, která věc zabírá; otočená o čtvrt otáčky má strany prohozené
   const { w, d = 1 } = FURN[e.id]
   return e.r % 2 ? { x: e.x, z: e.z, w: d, d: w } : { x: e.x, z: e.z, w, d }
@@ -1683,8 +1681,11 @@ function fits(list, e) { // vejde se věc do pokoje a nestojí v ničem jiném?
 }
 function cleanHome(raw) { // z uložené hry vezme jen to, co dává smysl
   if (!Array.isArray(raw?.put)) return structuredClone(START)
-  const h = { have: { ...START.have }, paper: 'clay', floor: 'planks', put: [] }
-  for (const id in FURN) if (Number.isSafeInteger(raw.have?.[id]) && raw.have[id] > 0) h.have[id] = min(raw.have[id], 99)
+  const h = structuredClone(START)
+  for (const id in FURN) {
+    const n = raw.have?.[id] - (raw.v !== 1 && GIFTS.includes(id))
+    if (Number.isSafeInteger(n) && n > 0) h.have[id] = min(n, 99)
+  }
   for (const e of raw.put) {
     if (!Object.hasOwn(FURN, e?.id) || !FURN[e.id].w || ![e.x, e.z, e.r].every(Number.isSafeInteger)) continue
     const one = FURN[e.id].tab === 'wall' ? { id: e.id, x: e.x, z: 0, r: 0 } : { id: e.id, x: e.x, z: e.z, r: e.r & 3 }

@@ -17,16 +17,17 @@ Otevření dvojklikem (`file://`) musí fungovat dál, proto žádné vlastní s
 
 Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké obrazovce, na mobilu (~360 × 740) i na nízkém okně (~844 × 390). Screenshoty patří do `.playwright-mcp/` (je v `.gitignore`).
 
-- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `enter('river')`, `begin()`, `mini`, `run`, `goHome()`, `goOut()`, `build(true)`, `take('kotatsu')`, `den`, `FURN`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
+- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `enter('river')`, `begin()`, `mini`, `run`, `goHome()`, `goOut()`, `build(true)`, `take('kotatsu')`, `den`, `FURN`, `goFish('sea')`, `cast`, `pull()`, `stepFish(dt)`, `FISH`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
 - Test přepisuje uloženou hru v `localStorage` (`capyland-save`, `capyland-outfit`, `capyland-music`), tak si ji předem odlož a pak vrať.
 - Skutečná myš nad oknem testu hýbe kapybarou. Události s `isTrusted` je potřeba během testu zahodit.
 - Minihru jde odehrát zrychleně: ve smyčce volat `game.mini.stage.step(game.run, 1 / 60, true)`. Robotovi na to slouží `stage.things` (řeka) a `stage.top` (věž). Po změně trati v `plan()` ověř na desítkách jízd, že se dá projet bez nárazu.
+- Rybaření jde zrychlit stejně: ve smyčce volat `game.stepFish(1 / 60)` a podle `game.cast.state` ťukat `game.pull()` nebo přepínat `game.cast.hold`. Robotovi dej lidské zpoždění (0,3–0,6 s), jinak chytí všechno.
 - Rychlost měř i s `game.renderer.setPixelRatio(2)` a následným `resize`; cíl je 60 fps.
 - Když se nepřeloží shader, hra běží dál a jen něco chybí. Pozná se to podle varování `useProgram: program not valid`.
 
 ## Jak je soubor poskládaný
 
-CSS, HTML lišty, zařizování a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, katalog nábytku, uložená hra, postavy, ovládání, hudba, minihry (společný základ, řeka, věž), domov (modely, nora, zařizování), šatna a obchod, pohyb, popisky, hlavní smyčka.
+CSS, HTML lišty, zařizování a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, katalog nábytku, katalog ryb, uložená hra, postavy, ovládání, hudba, minihry (společný základ, řeka, věž), domov (modely, nora, zařizování), rybaření (modely, hra, album), šatna a obchod, pohyb, popisky, hlavní smyčka.
 
 ### Vzhled
 
@@ -73,7 +74,7 @@ Na co si dát pozor:
 - Měna je yuzu: `earn(n)` ji přičte, uloží a překreslí. Vlastněné věci jsou v `owned`.
 - Šatna a obchod sdílejí jedno okno `#bag`. `openBag()` je šatna, `openBag(slot)` obchod nalistovaný na danou polici. Při prvním otevření vznikne `buildStand()` s vlastním WebGL rendererem a kopií kapybary. Obrázky věcí se fotí samy z modelů.
 - Změna oblečení musí projít přes `dress()` (hráč a uložení) i `stand.c.wear()` (kopie v okně).
-- Vodácká helma (`helmet`) a Kapybárka (`buddy`) se nedají koupit, jsou za zlatou medaili.
+- Vodácká helma (`helmet`) a Kapybárka (`buddy`) se nedají koupit, jsou za zlatou medaili. Rybářský klobouček (`fisher`) je za plné album ryb.
 
 ### Minihry
 
@@ -96,6 +97,17 @@ Hráčova nora běží ve vlastní scéně jako minihra: dokud je `inHome`, smy�
 - **Cesta** se tady na rozdíl od ostrova hledá (`route()`), protože nábytek dokáže udělat bludiště.
 - **Mazlíčci** v noře jsou všichni, které hráč má; na ostrově chodí jen ten nasazený.
 
+### Rybaření
+
+Hraje se přímo na ostrově, ne ve vlastní scéně: hráč sedí na místě z `PEGS` (konec mola, břeh řeky), může psát i mávat a smyčka volá `stepFish()`, dokud je `cast` nastavené. Skončí, jakmile vstane (`me.seat` se změní), nebo přes `stopFish()`.
+
+- **Jedno nahození** (`cast.state`): `fly` → `wait` → `bite` (ťuknout) → `reel` (držet, a když se ryba cuká, povolit) → `land` → `show` → znovu. Za neúspěch není žádný trest, jen se čeká na další rybu.
+- **Obtížnost** roste se vzácností (`fight`). Obyčejná ryba se necuká vůbec, takže ji vytáhne každý.
+- **Uložené** je to v `save.fish`: `{ koi: { n: počet, cm: největší } }`. Album (`openAlbum()`) ukazuje neulovené druhy jen jako stín s místem, kde berou.
+- **Šero** (`dusk()`) je podle hodin v počítači, protože na ostrově zatím není den a noc.
+- `buildFishing()` musí zůstat až za `buildNature()`, jinak posune náhodu a s ní celý porost.
+- Kamera se při rybaření přiblíží a počítá se tak, aby se mezi cedulku s úlovkem a lištu vešla ryba nad hlavou i splávek.
+
 ## Jak něco přidat
 
 **Věc na ostrov**, v `buildSquare`, `buildRiver`, `buildMarket`, `buildBeach` nebo `buildNature`:
@@ -114,7 +126,9 @@ Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `bou
 
 **Nábytek:** řádek ve `FURN` (název, záložka, cena, počet polí, případně `seat`, kam si kapybara sedne) a model pod stejným klíčem ve `FURN_LOOK`, stěna nebo podlaha má místo modelu vzor v `PATTERNS`. Střed věci je v nule a čelo k +z. Obrázek na kartičku se vyfotí sám.
 
-**Postava:** `actor(jméno, x, z, { zone, fur, hat, face, body, pet, still, turn })` a hlášky v `ZONES`.
+**Ryba:** řádek ve `FISH` (název, kde bere, vzácnost 0–3, velikost, případně `dusk`, `odds` a `unit`) a model pod stejným klíčem ve `FISH_LOOK`: podél osy x, hlavou k +x, oko jen na straně +z. Obyčejnou rybu poskládá `finny()`. Obrázek i stín do alba se vyfotí samy.
+
+**Postava:** `actor(jméno, x, z, { zone, fur, hat, face, body, pet, still, turn })` a hlášky v `ZONES`, nebo vlastní v `lines`. Prut dostane přes `makeRod()` a `fishing: true`.
 
 **Oblečení:**
 

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Capyland je 3D hra v prohlížeči ve stylu Club Penguin, ale s kapybarami: roztomilý kreslený ostrov, kde se chatuje, plave, obléká a sbírá yuzu. Texty v UI, komentáře i commity jsou česky.
+Capyland je 3D hra v prohlížeči ve stylu Club Penguin, ale s kapybarami: roztomilý kreslený ostrov, kde se chatuje, plave, obléká a hrají minihry o yuzu. Texty v UI, komentáře i commity jsou česky.
 
 ## Spuštění a ověření
 
@@ -17,15 +17,16 @@ Otevření dvojklikem (`file://`) musí fungovat dál, proto žádné vlastní s
 
 Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké obrazovce, na mobilu (~360 × 740) i na nízkém okně (~844 × 390). Screenshoty patří do `.playwright-mcp/` (je v `.gitignore`).
 
-- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `round`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
+- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `enter('river')`, `begin()`, `mini`, `run`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
 - Test přepisuje uloženou hru v `localStorage` (`capyland-save`, `capyland-outfit`, `capyland-music`), tak si ji předem odlož a pak vrať.
 - Skutečná myš nad oknem testu hýbe kapybarou. Události s `isTrusted` je potřeba během testu zahodit.
+- Minihru jde odehrát zrychleně: ve smyčce volat `game.mini.stage.step(game.run, 1 / 60, true)`. Robotovi na to slouží `stage.things` (řeka) a `stage.top` (věž). Po změně trati v `plan()` ověř na desítkách jízd, že se dá projet bez nárazu.
 - Rychlost měř i s `game.renderer.setPixelRatio(2)` a následným `resize`; cíl je 60 fps.
 - Když se nepřeloží shader, hra běží dál a jen něco chybí. Pozná se to podle varování `useProgram: program not valid`.
 
 ## Jak je soubor poskládaný
 
-CSS, HTML lišty a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, uložená hra, postavy, ovládání, hudba, minihra, šatna a obchod, pohyb, popisky, hlavní smyčka.
+CSS, HTML lišty a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, uložená hra, postavy, ovládání, hudba, minihry (společný základ, řeka, věž), šatna a obchod, pohyb, popisky, hlavní smyčka.
 
 ### Vzhled
 
@@ -51,8 +52,8 @@ Jeden souvislý ostrov: `x` roste doprava, `z` ke kameře, `y` nahoru. Zleva pl�
 Na co si dát pozor:
 
 - Co vznikne přes `put()`, se na konci slije a nejde s tím hýbat ani to schovat. Pohyblivé věci patří do `scene`, animace do `ticks`; samotný model může projít `bake()`.
-- `rnd()` je jedna společná posloupnost, aby měl každý stejný ostrov. Nové volání proto posune všechno náhodné, co se staví po něm. Po přidání zkontroluj, jestli něco nestojí v cestě.
-- Pár hodnot je v shaderech podruhé: `ridge` jako `ridgeLine`, střed kašny a hranice x mezi částmi. Některá čísla z `AREA` a `PLAZAS` se vkládají s tečkou na konci, takže musí zůstat celá.
+- `rnd()` (`dice(11)`) je jedna společná posloupnost, aby měl každý stejný ostrov. Nové volání proto posune všechno náhodné, co se staví po něm. Po přidání zkontroluj, jestli něco nestojí v cestě.
+- Pár hodnot je v shaderech podruhé: `ridge` jako `ridgeLine`, střed kašny, hranice x mezi částmi a zákruty řeky v minihře (`bend` jako `BEND` a `SHORE`). Některá čísla z `AREA` a `PLAZAS` se vkládají s tečkou na konci, takže musí zůstat celá.
 - Stíny se obnovují každý druhý snímek a slunce se posouvá po skocích, aby se stíny nechvěly.
 
 ### Kapybara a postavy
@@ -67,12 +68,23 @@ Na co si dát pozor:
 - Cesta se nehledá. `travel()` vede kapybaru po bodech hlavní cesty `ROAD` a přes most, používají to rozcestníky.
 - Rychlost hráče 6 v `step()` nastavil autor hry, neměnit bez zeptání.
 
-### Peníze, obchod a minihra
+### Peníze a obchod
 
 - Měna je yuzu: `earn(n)` ji přičte, uloží a překreslí. Vlastněné věci jsou v `owned`.
 - Šatna a obchod sdílejí jedno okno `#bag`. `openBag()` je šatna, `openBag(slot)` obchod nalistovaný na danou polici. Při prvním otevření vznikne `buildStand()` s vlastním WebGL rendererem a kopií kapybary. Obrázky věcí se fotí samy z modelů.
 - Změna oblečení musí projít přes `dress()` (hráč a uložení) i `stand.c.wear()` (kopie v okně).
-- Minihra chytání yuzu (`startRound`, `playRound`, `endRound`) je dočasná, má ji nahradit něco zábavnějšího.
+- Vodácká helma (`helmet`) a Kapybárka (`buddy`) se nedají koupit, jsou za zlatou medaili.
+
+### Minihry
+
+Minihra běží ve vlastní scéně místo ostrova: dokud je `mini` nastavené, smyčka volá jen `playMini()` a ostrov stojí. Otevře se přes `enter(id)` z cedulky na ostrově nebo tlačítkem s pohárem.
+
+- **Společné:** okno `#lobby` (před hrou, o pauze i po hře), počítadlo, tři životy, rekordy, medaile a žebříček. Hra o tom neví, jen mění `run.score` a volá `gain()` a `hurt()`.
+- **`run`** je jedna rozehraná hra: `ready` → `live` → `over` (dohrává se konec) → `done`. Odměny a rekordy zapisuje jen `settle()`.
+- **Dnešní výzva** má pro všechny stejnou trať. Všechno, co ji ovlivňuje, se proto musí losovat přes `run.rnd()` a nesmí záviset na čase ani na tom, jak hráč hraje. `random()` je jen na ozdoby.
+- **Soupeři** v žebříčku jsou zatím ostrované s pevnými výkony (`rivals`). Se serverem je nahradí skuteční hráči.
+- **Řeka** (`makeRiver`): `plan()` skládá řádky překážek a v každém nechá volný pruh, do kterého se dá stihnout dojet. **Věž** (`makeTower`): kapybary jsou slité modely a klonují se, takže jich může být libovolně.
+- Odměny jsou schválně bez trestů: žádné ztracené série ani odpočty, které by hráče nutily se vracet.
 
 ## Jak něco přidat
 
@@ -87,6 +99,8 @@ block(x, z, .7)                             // překážka a měkký stín pod n
 Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `boulder`, `bamboo`, `lantern`, `paper`, `crate`, `barrel`, `fence`, `garland`, `signpost`, `stall`, `roof`, `shoji`, `smoke`, `duck`. Tvary skládej z `ball`, `box`, `rod`, `cone`, `horn` (zužující se trubka), `slab` (ohnutá deska), `puff`, `rock`, `loft` a `upright`. Pro náhodné rozmístění je `scatter` s podmínkami `grassy`, `sandy` a `roomy`.
 
 **Klikací místo:** `spot(text, x, z, [x, y, z] popisku, { run() { … } })`. Kapybara dojde na `x, z` a pak se spustí `run`.
+
+**Minihra:** řádek v `GAMES` (název, návod, jednotky, medaile, výhra, soupeři), záznam v `save.games` a funkce `make()`, která vrátí `{ scene, camera, hero, fit, start, step }` a podle ovládání `aim(e)` nebo `tap()`. Věci z ostrova se do ní berou přes `model(() => tree(0, 0, 1, 'sakura', true))`, pak `.clone()`. K dispozici je `newStage`, `sparks`, `board`, `buoy`, `pop` a `tone` (zvuk bez souboru).
 
 **Postava:** `actor(jméno, x, z, { zone, fur, hat, face, body, pet, still, turn })` a hlášky v `ZONES`.
 

@@ -18,14 +18,14 @@ Otevření dvojklikem (`file://`) musí fungovat dál, proto žádné vlastní s
 Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké obrazovce, na mobilu (~360 × 740) i na nízkém okně (~844 × 390). Screenshoty patří do `.playwright-mcp/` (je v `.gitignore`).
 
 - V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `round`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
-- Test přepisuje uloženou hru v `localStorage` (`capyland-save`, `capyland-outfit`), tak si ji předem odlož a pak vrať.
+- Test přepisuje uloženou hru v `localStorage` (`capyland-save`, `capyland-outfit`, `capyland-music`), tak si ji předem odlož a pak vrať.
 - Skutečná myš nad oknem testu hýbe kapybarou. Události s `isTrusted` je potřeba během testu zahodit.
 - Rychlost měř i s `game.renderer.setPixelRatio(2)` a následným `resize`; cíl je 60 fps.
 - Když se nepřeloží shader, hra běží dál a jen něco chybí. Pozná se to podle varování `useProgram: program not valid`.
 
 ## Jak je soubor poskládaný
 
-CSS, HTML lišty a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, uložená hra, postavy, ovládání, minihra, šatna a obchod, pohyb, popisky, hlavní smyčka.
+CSS, HTML lišty a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, uložená hra, postavy, ovládání, hudba, minihra, šatna a obchod, pohyb, popisky, hlavní smyčka.
 
 ### Vzhled
 
@@ -105,3 +105,4 @@ Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `bou
 - Hodnoty z `localStorage` při načtení ověřit; neznámé věci se ignorují.
 - `// ponytail:` označuje vědomé zjednodušení a kdy ho nahradit.
 - `assets/icons/` jsou ikony lišty (průhledné WebP, 192 × 192), vyříznuté z `assets/source/toolbar-icons.jpeg` na zeleném pozadí.
+- `assets/audio/island-sway.mp3` je hudba na pozadí ze služby Suno. Hraje přes `<audio>`, ne přes Web Audio: to by při otevření dvojklikem mlčelo.

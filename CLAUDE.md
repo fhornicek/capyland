@@ -1,0 +1,107 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Capyland je 3D hra v prohlížeči ve stylu Club Penguin, ale s kapybarami: roztomilý kreslený ostrov, kde se chatuje, plave, obléká a sbírá yuzu. Texty v UI, komentáře i commity jsou česky.
+
+## Spuštění a ověření
+
+Není tu build, `package.json`, linter ani testy. Celá hra je v `index.html`. Three.js a písmo se načítají z CDN (verze jsou připnuté v importmap a v `<link>`), takže je potřeba internet.
+
+```sh
+open index.html                                # stačí dvojklik
+python3 -m http.server 8000 --bind 127.0.0.1   # nebo přes server, třeba pro Playwright
+```
+
+Otevření dvojklikem (`file://`) musí fungovat dál, proto žádné vlastní soubory s moduly ani `fetch`.
+
+Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké obrazovce, na mobilu (~360 × 740) i na nízkém okně (~844 × 390). Screenshoty patří do `.playwright-mcp/` (je v `.gitignore`).
+
+- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `round`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
+- Test přepisuje uloženou hru v `localStorage` (`capyland-save`, `capyland-outfit`), tak si ji předem odlož a pak vrať.
+- Skutečná myš nad oknem testu hýbe kapybarou. Události s `isTrusted` je potřeba během testu zahodit.
+- Rychlost měř i s `game.renderer.setPixelRatio(2)` a následným `resize`; cíl je 60 fps.
+- Když se nepřeloží shader, hra běží dál a jen něco chybí. Pozná se to podle varování `useProgram: program not valid`.
+
+## Jak je soubor poskládaný
+
+CSS, HTML lišty a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, uložená hra, postavy, ovládání, minihra, šatna a obchod, pohyb, popisky, hlavní smyčka.
+
+### Vzhled
+
+Všechny modely jsou procedurální, žádné stažené 3D assety.
+
+- `toon` je stínovaný materiál s konturou, `thin` stínovaný bez kontury, `flat` bez stínování i kontury (oči, světla, pára).
+- Kontury dělá `OutlineEffect`, proto se kreslí přes `outline.render`, ne `renderer.render`. Každý vlastní materiál, který ji mít nemá, potřebuje `userData.outlineParameters = { visible: false }`. S `InstancedMesh` kontury nefungují.
+- Tloušťka kontury `.0028` je vyzkoušená, silnější se nelíbila.
+
+### Kamera
+
+Ortografická, pro všechny pod stejným úhlem `VIEW.tilt`. `follow()` ji posouvá s hráčem a na krajích ostrova zastaví, `resize()` drží přiblížení. Dívá se z +z, takže přední strany patří k +z. Co stojí vepředu a je vysoké, zakrývá věci za sebou. Živé stromy z `tree()` zprůhlední, když za nimi stojí hráč (`GHOST`), ostatní věci ne.
+
+### Ostrov
+
+Jeden souvislý ostrov: `x` roste doprava, `z` ke kameře, `y` nahoru. Zleva pláž, řeka s mostem (x ≈ −12), náměstí, sakurová alej a tržiště (od x = 15). Hranice částí určuje `zoneAt()`, názvy, středy a hlášky jsou v `ZONES`.
+
+- **Tvar** vzniká jednou při startu v mřížce `layers`. `land`, `path`, `paved`, `sand` a `pool` jsou vzdálenosti od okraje (kladné = uvnitř; řeka se počítá jako voda), `height` je výška a `shade` měkké stíny. Čte se přes `read(vrstva, x, z)` a ze stejných dat vychází terén, shadery, chůze i rozmístění kytek. Tvar ostrova se tedy mění tam, ne v modelech.
+- **Výška:** `floorAt(x, z)` je zem včetně mostu a mola (`deck`), `surface(x, z)` hladina vody.
+- **Země** (`groundMesh`) a **voda** (`waterMesh`) jsou shadery. Šum čtou z předpočítané textury `clouds`. Země je na výkon nejdražší část hry, drahé výpočty v ní patří do podmínky jen tam, kde jsou vidět.
+- **Kulisy** se slévají přes `bake()` do pár sítí a barvy přejdou do vrcholů. Proto si detaily můžou dovolit stovky dílků.
+
+Na co si dát pozor:
+
+- Co vznikne přes `put()`, se na konci slije a nejde s tím hýbat ani to schovat. Pohyblivé věci patří do `scene`, animace do `ticks`; samotný model může projít `bake()`.
+- `rnd()` je jedna společná posloupnost, aby měl každý stejný ostrov. Nové volání proto posune všechno náhodné, co se staví po něm. Po přidání zkontroluj, jestli něco nestojí v cestě.
+- Pár hodnot je v shaderech podruhé: `ridge` jako `ridgeLine`, střed kašny a hranice x mezi částmi. Některá čísla z `AREA` a `PLAZAS` se vkládají s tečkou na konci, takže musí zůstat celá.
+- Stíny se obnovují každý druhý snímek a slunce se posouvá po skocích, aby se stíny nechvěly.
+
+### Kapybara a postavy
+
+- `capybara(furHex)` vrací `{ root, pet, wear(outfit), animate(dt, t, stav) }`. Obličej, brýle a kapsa se na povrch promítají raycastem (`onto`), takže se posunou s tvarem hlavy a trupu.
+- `actor()` obalí kapybaru stavem (cíl, cesta, sezení, emote, bublina) a HTML jmenovkou `.tag`, kterou `label()` každý snímek promítá do obrazovky. Hráč `me` i ostatní procházejí stejným `step()`. `still` znamená, že se postava netoulá.
+- Vše je lokální, multiplayer neexistuje.
+
+### Pohyb
+
+- Překážky jsou jen kruhy v `solid`. `free()` z nich bod vytlačí, nepustí ho do kopců (`ridge`) ani daleko do moře. Do řeky, moře i pramene se smí, kapybara tam plave.
+- Cesta se nehledá. `travel()` vede kapybaru po bodech hlavní cesty `ROAD` a přes most, používají to rozcestníky.
+- Rychlost hráče 6 v `step()` nastavil autor hry, neměnit bez zeptání.
+
+### Peníze, obchod a minihra
+
+- Měna je yuzu: `earn(n)` ji přičte, uloží a překreslí. Vlastněné věci jsou v `owned`.
+- Šatna a obchod sdílejí jedno okno `#bag`. `openBag()` je šatna, `openBag(slot)` obchod nalistovaný na danou polici. Při prvním otevření vznikne `buildStand()` s vlastním WebGL rendererem a kopií kapybary. Obrázky věcí se fotí samy z modelů.
+- Změna oblečení musí projít přes `dress()` (hráč a uložení) i `stand.c.wear()` (kopie v okně).
+- Minihra chytání yuzu (`startRound`, `playRound`, `endRound`) je dočasná, má ji nahradit něco zábavnějšího.
+
+## Jak něco přidat
+
+**Věc na ostrov**, v `buildSquare`, `buildRiver`, `buildMarket`, `buildBeach` nebo `buildNature`:
+
+```js
+const g = put(x, z, natočení, měřítko)      // skupina na povrchu terénu
+add(g, box(1, .5, 1), WOOD, 0, .25, 0)      // rodič, tvar, barva nebo materiál, x, y, z, [měřítko]
+block(x, z, .7)                             // překážka a měkký stín pod ní
+```
+
+Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `boulder`, `bamboo`, `lantern`, `paper`, `crate`, `barrel`, `fence`, `garland`, `signpost`, `stall`, `roof`, `shoji`, `smoke`, `duck`. Tvary skládej z `ball`, `box`, `rod`, `cone`, `horn` (zužující se trubka), `slab` (ohnutá deska), `puff`, `rock`, `loft` a `upright`. Pro náhodné rozmístění je `scatter` s podmínkami `grassy`, `sandy` a `roomy`.
+
+**Klikací místo:** `spot(text, x, z, [x, y, z] popisku, { run() { … } })`. Kapybara dojde na `x, z` a pak se spustí `run`.
+
+**Postava:** `actor(jméno, x, z, { zone, fur, hat, face, body, pet, still, turn })` a hlášky v `ZONES`.
+
+**Oblečení:**
+
+- Čepice a brýle: řádek v `ITEMS` a model se stejným klíčem ve `wearables` uvnitř `capybara()`.
+- Mikina: řádek v `ITEMS.body` a barva v `HOODIES` (všechny mikiny sdílejí jeden model).
+- Mazlíček: řádek v `ITEMS.pet` a model ve `wear()`; zatím umí jen kačenku.
+- Cena v `PRICE`. Co cenu nemá, v obchodě není a hráč to musí dostat jinak, jako mandarinku od Babičky Yuzu.
+
+## Konvence
+
+- Styl je detailní a roztomilý. Velké jednobarevné plochy a holé základní tvary působí jako z malování, takové věci předělat.
+- GUI je ze stejných věcí jako svět (dřevo, voda, závěsy noren) a z proměnných v `:root`. Mandarinková `--yours` znamená „tvoje“.
+- Text od hráčů vkládat jen přes `textContent`.
+- Hodnoty z `localStorage` při načtení ověřit; neznámé věci se ignorují.
+- `// ponytail:` označuje vědomé zjednodušení a kdy ho nahradit.
+- `assets/icons/` jsou ikony lišty (průhledné WebP, 192 × 192), vyříznuté z `assets/source/toolbar-icons.jpeg` na zeleném pozadí.

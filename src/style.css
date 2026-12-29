@@ -178,19 +178,27 @@ h3:first-child { margin-top:0 }
 .close:focus-visible { outline-color:#fff }
 .close:active { translate:0 2px }
 
-/* Kamarádi: tlačítko pod peněženkou a okno s pozvánkou */
+/* Kamarádi: tlačítko pod peněženkou a okno, kde si hráč poprvé vybere jméno a mikinu */
 #crew { position:fixed; z-index:2; top:66px; right:14px; padding:4px 12px 7px; white-space:nowrap; font-size:15px; font-weight:700; line-height:1.2; background:var(--water); border:3px solid var(--ink); border-radius:10px; box-shadow:inset 0 -4px #5fc3cf }
 #crew:hover { background:var(--yours); box-shadow:inset 0 -4px var(--yours-shade) }
 #crew:active { translate:0 2px }
 :is(.home,.arcade,.fishing) #crew { display:none }
 #friends { width:min(460px,calc(100vw - 56px)); height:fit-content; max-height:calc(100dvh - 60px) }
 #friends[open] { display:flex; flex-direction:column; align-items:stretch; gap:10px }
-#friends label { font-size:17px; font-weight:700 }
+#friends > label, #friends legend { padding:0; font-size:17px; font-weight:700 }
+#friends > input { flex:none }
+#friends fieldset { margin:4px 0; padding:0; border:0; min-width:0 }
+#friends.first :is(#crew-note,#crew-list,#friends-shut), #friends:not(.first) fieldset { display:none }
+#hoodies { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:8px 4px 4px }
+#hoodies label { position:relative; aspect-ratio:4/5; overflow:hidden; border:3px solid #e4c79a; border-radius:12px; cursor:pointer }
+#hoodies input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer }
+#hoodies img { display:block; width:100%; height:100%; object-fit:cover; scale:1.28; transition:translate .14s ease-out }
+#hoodies label:hover img { translate:0 -3px }
+#hoodies :has(:checked) { border-color:var(--ink); box-shadow:0 0 0 4px var(--yours) }
+#hoodies :has(:focus-visible) { outline:3px solid #1f5f99; outline-offset:5px }
 #friends p { margin:4px 0 0; font-size:16px; text-wrap:pretty; overflow-wrap:anywhere }
-.nick { display:flex; gap:10px }
-#hop, #invite { padding:7px 16px 11px; white-space:nowrap; font-size:16px; font-weight:700; line-height:1.2; background:var(--yours); border:3px solid var(--ink); border-radius:10px; box-shadow:inset 0 -5px var(--yours-shade) }
-#hop:active, #invite:active { translate:0 2px }
-#hop:disabled { background:#e4d3b4; box-shadow:inset 0 -5px #cbb68f; cursor:not-allowed }
+#hop { padding:7px 16px 11px; white-space:nowrap; font-size:16px; font-weight:700; line-height:1.2; background:var(--yours); border:3px solid var(--ink); border-radius:10px; box-shadow:inset 0 -5px var(--yours-shade) }
+#hop:active { translate:0 2px }
 #crew-list { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px; min-height:0; overflow-y:auto }
 #crew-list li { padding:3px 11px 4px; background:var(--water); border:2px solid var(--ink); border-radius:7px; box-shadow:inset 0 -3px #5fc3cf; font-weight:700 }
 
@@ -260,5 +268,5 @@ h3:first-child { margin-top:0 }
   #goods { flex:1; min-height:0; flex-wrap:wrap; align-content:start; justify-content:center; overflow:hidden auto; padding:3px } #goods span { min-height:1.15em }
   #edit, #quit { top:66px; left:auto; right:14px } #prize { top:66px; left:14px; translate:none; min-height:0 } #album p { margin-top:4px; font-size:14px } .building > .purse { left:68px; right:auto } #tools button { padding:5px 11px 8px; font-size:14px }
 }
-@media (max-height:480px) { #lobby { max-height:calc(100dvh - 30px); padding-bottom:16px } #lobby[open] { gap:8px 24px } #medals i { width:34px; height:34px; margin-bottom:2px } #medals { margin-top:8px !important } #total { font-size:34px } #verdict p { margin-bottom:4px; font-size:14px } #ranks { margin-top:4px !important } #ranks li { padding-block:1px 0 } .go button { padding-block:5px 9px } dialog { padding-top:72px } .noren { height:70px; font-size:30px } dialog:not(.shop) .mirror p { display:none } .mirror p { margin-top:14px } }
+@media (max-height:480px) { #friends { max-height:calc(100dvh - 30px); padding-bottom:18px } #friends[open] { gap:6px } #hoodies label { aspect-ratio:1 } #lobby { max-height:calc(100dvh - 30px); padding-bottom:16px } #lobby[open] { gap:8px 24px } #medals i { width:34px; height:34px; margin-bottom:2px } #medals { margin-top:8px !important } #total { font-size:34px } #verdict p { margin-bottom:4px; font-size:14px } #ranks { margin-top:4px !important } #ranks li { padding-block:1px 0 } .go button { padding-block:5px 9px } dialog { padding-top:72px } .noren { height:70px; font-size:30px } dialog:not(.shop) .mirror p { display:none } .mirror p { margin-top:14px } }
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important } }

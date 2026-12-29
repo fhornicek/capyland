@@ -23,7 +23,7 @@ import { goFish, pull, stepFish } from './fishing/fishing.js'
 import { stand } from './shop/shop.js'
 import { share, friends, net } from './net/net.js'
 import './ui/controls.js'
-import './ui/friends.js'
+import { arriveOnline } from './ui/friends.js'
 import './fishing/album.js'
 
 buildIsland()
@@ -31,6 +31,7 @@ set({ me: actor('Ty', 0, 4.5, { npc: false, ...outfit }) })
 showPurse()
 addEventListener('resize', resize)
 resize()
+arriveOnline()
 
 let last = 0, frame = 0
 renderer.setAnimationLoop(ms => {

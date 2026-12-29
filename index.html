@@ -49,13 +49,14 @@
   <ol id="fishes"></ol>
   <button type="button" id="shut" class="close" aria-label="Zavřít" autofocus><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4l14 13M17 3L4 17"/></svg></button>
 </dialog>
-<dialog id="friends" closedby="any" aria-labelledby="friends-title">
+<dialog id="friends" aria-labelledby="friends-title">
   <h2 id="friends-title" class="noren"></h2>
   <label for="nick">Jak ti máme říkat?</label>
-  <div class="nick"><input id="nick" maxlength="14" autocomplete="nickname" spellcheck="false"><button type="button" id="hop"></button></div>
+  <input id="nick" maxlength="14" autocomplete="nickname" spellcheck="false">
+  <fieldset><legend>Jakou chceš mikinu?</legend><div id="hoodies"></div></fieldset>
+  <button type="button" id="hop"></button>
   <p id="crew-note" role="status"></p>
   <ol id="crew-list"></ol>
-  <button type="button" id="invite">Zkopírovat odkaz</button>
   <button type="button" id="friends-shut" class="close" aria-label="Zavřít"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4l14 13M17 3L4 17"/></svg></button>
 </dialog>
 <dialog id="lobby" closedby="none" aria-labelledby="lobby-title">

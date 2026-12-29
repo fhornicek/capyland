@@ -1,57 +1,70 @@
-// ── Pozvání kamarádů ─────────────────────────────────────────────────────────
-import { load, store } from '../core/save.js'
+// ── Příchod na ostrov a kamarádi ─────────────────────────────────────────────
+import { load, store, outfit, owned, dress, persist } from '../core/save.js'
 import { $, curtain } from './dom.js'
 import { online, net, friends, onNet, join } from '../net/net.js'
+import { HOODIES, capybara } from '../models/capybara.js'
+import { photos } from '../models/look.js'
+import { ITEMS } from '../shop/catalog.js'
 
-// Kdo má v odkazu stejný kód (?ostrov=…), je na stejném ostrově. Kód se nedá nikde vypsat, takže bez odkazu nikdo cizí nepřijde.
-const box = $('friends'), code = new URLSearchParams(location.search).get('ostrov')?.toLowerCase(), invited = /^[a-z0-9-]{3,30}$/.test(code) ? code : ''
-const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b & 31]).join('')
-const saved = load('capyland-name')
-let name = typeof saved === 'string' ? saved.trim().slice(0, 14) : '', note = '', listed = ''
+// Poprvé si každý vybere jméno a mikinu, pak už se připojuje sám. Stejné okno potom ukazuje, kdo na ostrově je.
+const box = $('friends'), saved = load('capyland-name')
+let listed = ''
+net.name = typeof saved === 'string' ? saved.trim().slice(0, 14) : ''
 
 function draw() {
-  const { state } = net, here = state === 'on' || state === 'lost'
-  $('crew').textContent = { off: invited ? 'Připojit se' : 'Pozvat kamarády', joining: 'Připojuji…', on: `Kamarádi: ${friends.size}`, lost: 'Spojení vypadlo…', fail: 'Nejde se připojit' }[state]
-  $('hop').textContent = here ? 'Přejmenovat' : invited ? 'Na ostrov' : 'Založit ostrov'
-  $('hop').disabled = state === 'joining' || state === 'fail'
-  $('invite').hidden = !here
-  $('crew-note').textContent = note || (state === 'fail' ? 'K ostrovu se nejde připojit. Zkus stránku načíst znovu, zatím můžeš hrát bez kamarádů.'
-    : !here ? invited ? 'Kamarádi už na tebe čekají.' : 'Založíš ostrov a kamarádům pošleš odkaz. Kdo ho otevře, přijde za tebou.'
-    : friends.size ? 'Na ostrově s tebou jsou:' : 'Zatím tu nikdo další není. Pošli kamarádům odkaz.')
+  const { state } = net
+  $('crew').hidden = state === 'off'
+  $('crew').textContent = { joining: 'Připojuji…', on: `Kamarádi: ${friends.size}`, lost: 'Spojení vypadlo…', fail: 'Nejde se připojit' }[state]
+  $('crew-note').textContent = state === 'fail' ? 'Ke kamarádům se nejde připojit. Zkus stránku načíst znovu, zatím můžeš hrát bez nich.' : friends.size ? 'Na ostrově s tebou jsou:' : 'Zatím tu nikdo další není.'
   const names = [...friends.values()].map(a => a.data.name)
   if (listed !== (listed = names.join('\n'))) $('crew-list').replaceChildren(...names.map(n => { const li = document.createElement('li'); li.textContent = n; return li }))
 }
+function buildHoodies() {
+  const c = capybara()
+  c.animate(1, 0)
+  c.root.rotation.y = .2
+  const pics = photos(Object.keys(HOODIES), body => {
+    c.wear({ hat: 'none', face: 'none', body, pet: 'none' })
+    const m = c.root.clone(), hidden = [] // schované čepice by obrázek zmenšily
+    m.traverse(o => { if (!o.visible) hidden.push(o) })
+    for (const o of hidden) o.removeFromParent()
+    return m
+  })
+  $('hoodies').append(...Object.keys(HOODIES).map(id => {
+    const label = document.createElement('label'), radio = document.createElement('input'), img = new Image()
+    Object.assign(radio, { type: 'radio', name: 'hoodie', value: id, checked: outfit.body === id })
+    img.src = pics[id]; img.alt = ITEMS.body[id]
+    label.append(radio, img)
+    return label
+  }))
+}
 function open() {
-  note = ''
-  curtain($('friends-title'), 'KAMARÁDI')
-  $('nick').value = name
+  const first = !net.name
+  box.classList.toggle('first', first)
+  box.setAttribute('closedby', first ? 'none' : 'any')
+  curtain($('friends-title'), first ? 'CAPYLAND' : 'KAMARÁDI')
+  $('hop').textContent = first ? 'Na ostrov!' : 'Přejmenovat'
+  $('nick').value = net.name
+  if (first) buildHoodies()
   draw()
   box.showModal()
-  if (!name) $('nick').focus()
 }
 function hop() {
-  const typed = $('nick').value.trim().slice(0, 14)
-  if (!typed) return $('nick').focus()
-  store('capyland-name', name = typed)
-  if (net.state === 'off') {
-    const id = invited || newCode()
-    if (!invited) history.replaceState(null, '', `?ostrov=${id}`)
-    join(id, name)
-    if (invited) box.close()
-  } else { net.name = name; note = 'Hotovo, takhle tě teď uvidí ostatní.'; draw() }
+  const name = $('nick').value.trim().slice(0, 14)
+  if (!name) return $('nick').focus()
+  const body = !net.name && box.querySelector(':checked')?.value // první mikina je zadarmo, další už v šatně a na tržišti
+  store('capyland-name', net.name = name)
+  if (body) { owned.add(outfit.body = body); dress(); persist() }
+  box.close()
+  if (net.state === 'off') join()
 }
-if (online) {
+export function arriveOnline() { // volá main.js, až ostrov stojí
+  if (!online) return
   onNet(draw)
-  $('crew').hidden = false
   $('crew').onclick = e => { if (e.detail) e.currentTarget.blur(); open() }
   $('hop').onclick = hop
   $('nick').onkeydown = e => { if (e.key === 'Enter') hop() }
   $('friends-shut').onclick = () => box.close()
-  $('invite').onclick = async () => {
-    const link = `${location.origin}${location.pathname}?ostrov=${net.code}`
-    try { await navigator.clipboard.writeText(link); note = 'Odkaz je zkopírovaný, pošli ho kamarádům.' } catch { note = link }
-    draw()
-  }
-  draw()
-  if (invited) name ? join(invited, name) : open()
+  box.oncancel = e => { if (!net.name) e.preventDefault() } // Esc v prohlížečích, které neumí closedby
+  net.name ? join() : open()
 }

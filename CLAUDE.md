@@ -48,7 +48,7 @@ src/ui/           prvky stránky, kamera, popisky, klikací cedulky, ovládání
 
 - **Společný stav** se čte přímo (`import { me } from './state.js'`), ale JavaScript nedovolí přepsat proměnnou z jiného souboru. Mění se proto jen přes `set({ aim: null })`. Nová proměnná se musí přidat i dovnitř `set()`, jinak se změna tiše ztratí.
 - **Importy nesmí tvořit kruh.** Moduly si při načtení staví materiály a tvary, takže kruh skončí chybou „Cannot access before initialization“. Když se dva soubory potřebují navzájem, patří společná věc do třetího.
-- Tlačítka a klávesy se zapojují při načtení souboru, kterého se týkají. Soubor, který nikdo jiný neimportuje (`ui/controls.js`, `ui/friends.js`, `fishing/album.js`), musí načíst `main.js`.
+- Tlačítka a klávesy se zapojují při načtení souboru, kterého se týkají. Soubor, který nikdo jiný neimportuje (`ui/controls.js`, `fishing/album.js`), musí načíst `main.js`.
 
 ### Vzhled
 
@@ -131,12 +131,13 @@ Hraje se přímo na ostrově, ne ve vlastní scéně: hráč sedí na místě z 
 
 ### Kamarádi (multiplayer)
 
-Běží přes Firebase Realtime Database a anonymní přihlášení. Kdo má v odkazu stejný kód (`?ostrov=…`), je na stejném ostrově. Bez `config` v `net/config.js` je hra jen pro jednoho a Firebase se nestahuje.
+Běží přes Firebase Realtime Database a anonymní přihlášení. Všichni jsou na jednom společném ostrově. Při první návštěvě si hráč v okně `#friends` vybere jméno a mikinu, příště se připojí sám. Bez `config` v `net/config.js` je hra jen pro jednoho a Firebase se nestahuje.
 
 - **Sdílí se** chůze, sezení, zprávy, emoty, oblečení, mazlíček a kdo rybaří. Nora, minihry, yuzu a ostrované jsou u každého vlastní. Kdo je v noře, ostatním zmizí, a kdo hraje minihru, má to u jména.
 - **Zbytek hry o síti neví:** `share()` každých 0,15 s porovná `record()` s minulým stavem a pošle jen rozdíl. Neposílá se poloha v každém snímku, ale odkud a kam kdo jde (`at`), a chůzi dopočítá `step()` u každého zvlášť.
 - **Nový údaj** se přidává na třech místech: `record()`, `show()` a `database.rules.json`. Pravidla cizí pole odmítnou, takže se musí znovu vložit do konzole Firebase (Realtime Database → Rules), jinak se přestane posílat celá změna.
-- **Záznam** `islands/<kód>/<okno>` patří oknu, ne účtu, takže se dá zkoušet ve dvou oknech vedle sebe. Po zavření nebo výpadku ho smaže server (`onDisconnect`).
+- **Záznam** `islands/capyland/<okno>` patří oknu, ne účtu, takže se dá zkoušet ve dvou oknech vedle sebe. Po zavření nebo výpadku ho smaže server (`onDisconnect`).
+- Při zkoušení jsi na stejném ostrově jako hráči na webu. Testy proto pouštěj proti sestavené hře s přepsanou cestou `islands/capyland` na `islands/test-…`.
 - Zdarma je 100 připojených najednou a 10 GB stažených dat měsíčně.
 
 ## Jak něco přidat

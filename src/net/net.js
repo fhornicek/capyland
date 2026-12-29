@@ -15,7 +15,7 @@ import { config } from './config.js'
 // Mávnutí a zprávy mají pořadové číslo n, aby šlo poznat dvě stejné po sobě.
 // ponytail: hráči si věří navzájem, pravidla databáze hlídají jen tvar dat a cizí záznamy. Před veřejným spuštěním server.
 export const online = !!config
-export const net = { state: 'off', code: '', name: '' } // off → joining → on ⇄ lost, nebo fail
+export const net = { state: 'off', name: '' } // off → joining → on ⇄ lost, nebo fail
 export const friends = new Map() // id záznamu → postava
 let changed = () => {}
 export const onNet = f => { changed = f }
@@ -92,13 +92,12 @@ const on = {
   line(up) { status(up ? 'on' : net.state === 'joining' ? 'joining' : 'lost') },
   fail(e) { console.warn('Spojení s ostrovem:', e); status('fail') },
 }
-export async function join(code, name) {
+export async function join() {
   if (send || net.state === 'joining') return
-  Object.assign(net, { code, name })
   status('joining')
   try {
     const { connect } = await import('./db.js') // Firebase se stáhne, až když je potřeba
-    send = await connect(code, () => last = record(), on)
+    send = await connect(() => last = record(), on)
     if (!me.target && !me.seat && hypot(me.p.x, me.p.z - 4.5) < .1) walkTo(new THREE.Vector3(random() * 6 - 3, 0, 4 + random() * 3)) // ať nestojí všichni na jednom místě
   } catch (e) { on.fail(e) }
 }

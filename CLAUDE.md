@@ -164,5 +164,5 @@ Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `bou
 - Text od hráčů vkládat jen přes `textContent`.
 - Hodnoty z `localStorage` při načtení ověřit; neznámé věci se ignorují.
 - `// ponytail:` označuje vědomé zjednodušení a kdy ho nahradit.
-- `assets/icons/` jsou ikony lišty (průhledné WebP, 192 × 192), vyříznuté z `assets/source/toolbar-icons.jpeg` na zeleném pozadí.
+- `assets/icons/` jsou ikony tlačítek (průhledné WebP, 192 × 192), vyříznuté z obrázků na zeleném pozadí v `assets/source/`. Tlačítka mají mít vlastní kreslené ikony, ne obecné symboly. `music-on.webp` vznikla z přeškrtnuté `music-off.webp` odstraněním čáry. Kreslenou ikonu zatím nemá jen pauza v minihře a odchod z nory.
 - `assets/audio/island-sway.mp3` je hudba na pozadí ze služby Suno. Hraje přes `<audio>`, takže se stahuje průběžně a hru nebrzdí.

@@ -49,7 +49,8 @@ button { padding:0; border:0; background:none; color:inherit; font:inherit; curs
 .arcade #games .cup, body:not(.arcade) #games .stop { display:none }
 #music:hover, #games:hover, #home:hover, #fish:hover { background:var(--yours); box-shadow:inset 0 -5px var(--yours-shade) }
 #music:active, #games:active, #home:active, #fish:active { translate:0 2px }
-#music[aria-pressed=true] .off { display:none }
+#music[aria-pressed=true] .off, #music[aria-pressed=false] .on { display:none }
+#music img, #games img, #home img, #fish img { width:40px; height:40px; margin:-3px 0 } /* záporný okraj je drží uprostřed nízkého tlačítka */
 #hud { position:fixed; z-index:2; top:14px; left:50%; translate:-50% 0; gap:18px; padding-inline:16px; background:var(--yours); box-shadow:inset 0 -5px var(--yours-shade); font-size:24px }
 #score { min-width:3.2em; white-space:nowrap }
 #lives { display:flex; gap:3px }

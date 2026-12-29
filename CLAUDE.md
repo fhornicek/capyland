@@ -15,7 +15,7 @@ npm run build        # hotová hra do dist/
 npm run preview      # vyzkoušení dist/
 ```
 
-`dist/` je statický web s relativními cestami (`base: './'`), takže poběží v kořeni domény, v podsložce i zabalený v appce. Dvojklikem na `index.html` se hra nespustí, prohlížeč moduly ze souboru nenačte. Three.js a písmo jsou z npm s pevnou verzí, hra nic nestahuje z cizích serverů. Jen hraní s kamarády se připojuje k Firebase.
+`dist/` je statický web s relativními cestami (`base: './'`), takže poběží v kořeni domény, v podsložce i zabalený v appce. Na GitHub Pages ho po každém pushi do `main` sestaví a nahraje `.github/workflows/pages.yml`. Dvojklikem na `index.html` se hra nespustí, prohlížeč moduly ze souboru nenačte. Three.js a písmo jsou z npm s pevnou verzí, hra nic nestahuje z cizích serverů. Jen hraní s kamarády se připojuje k Firebase.
 
 Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké obrazovce, na mobilu (~360 × 740) i na nízkém okně (~844 × 390). Screenshoty patří do `.playwright-mcp/` (je v `.gitignore`).
 

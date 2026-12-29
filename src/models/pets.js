@@ -6,12 +6,18 @@ import { duck } from './things.js'
 
 export const PETS = { // mazlíčci, kreslí se do skupiny g; dívají se k +z
   duck: g => duck(g, 0, 0, 0, 1.15),
-  turtle: g => {
+turtle: g => {
     const skin = toon('#8cc56a')
     add(g, ball, '#a8703f', 0, .27, -.04, [.42, .3, .46]); add(g, ball, '#e3c98b', 0, .17, -.04, [.44, .1, .48])
     for (let i = 0; i < 7; i++) { const a = i * 1.047, r = i === 6 ? 0 : .27; add(g, bead, thin('#c98f56'), cos(a) * r, i === 6 ? .56 : .46, -.04 + sin(a) * r * 1.1, [.12, .05, .13]) }
     add(g, ball, skin, 0, .36, .53, [.2, .19, .2])
-    for (const s of [-1, 1]) { add(g, ball, skin, s * .33, .08, .25, [.12, .09, .14]); add(g, ball, skin, s * .33, .08, -.32, [.11, .08, .12]); add(g, ball, flat(INK), s * .09, .41, .7, [.032, .045, .02]); add(g, bead, flat('#f7a28a'), s * .14, .33, .66, [.035, .025, .02]) }
+    // mašlička na hlavě
+const bow = toon('#f47295')
+    add(g, bead, bow, .09, .53, .55, [.032, .028, .028])
+    for (const s of [-1, 1]) {
+      add(g, ball, bow, .09 + s * .055, .545 - s * .02, .55, [.052, .038, .024])
+      add(g, ball, skin, s * .33, .08, .25, [.12, .09, .14]); add(g, ball, skin, s * .33, .08, -.32, [.11, .08, .12]); add(g, ball, flat(INK), s * .09, .41, .7, [.032, .045, .02]); add(g, bead, flat('#f7a28a'), s * .14, .33, .66, [.035, .025, .02])
+    }
   },
   frog: g => {
     const skin = toon('#7cc95a')

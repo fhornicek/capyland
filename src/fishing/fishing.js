@@ -10,7 +10,7 @@ import { tone } from '../core/sound.js'
 import { $ } from '../ui/dom.js'
 import { pop, toScreen } from '../ui/labels.js'
 import { spot } from '../ui/spots.js'
-import { actor } from '../actors.js'
+import { actor, taken } from '../actors.js'
 import { bucket } from '../models/things.js'
 import { look, photos } from '../models/look.js'
 import { SIZE, SEA, PIER, floorAt } from '../island/shape.js'
@@ -47,6 +47,7 @@ export function buildFishing() { // až po porostu, ať neposune náhodu; místa
 export const fishPhotos = () => fishPics ??= { ...photos(Object.keys(FISH), look), dark: photos(Object.keys(FISH), look, '#dcbf90') }
 export function goFish(id) {
   const peg = PEGS[id]
+  if (taken(peg.seat)) return pop('Tady už někdo rybaří', peg.seat.x, peg.seat.y + 3, peg.seat.z, true)
   tackle ??= makeTackle()
   fishPhotos()
   me.seat = peg.seat

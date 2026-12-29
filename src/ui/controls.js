@@ -11,7 +11,7 @@ import { openBag } from '../shop/shop.js'
 
 const typing = () => document.activeElement === input
 addEventListener('keydown', e => {
-  if (bag.open || $('album').open) return
+  if (bag.open || $('album').open || $('friends').open) return
   if (mini) return miniKey(e)
   if (building) return homeKey(e)
   if (typing()) { if (e.key === 'Escape') input.blur(); return }

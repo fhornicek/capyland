@@ -27,6 +27,7 @@
 </div>
 <div id="tools" role="group" aria-label="Vybraná věc"><button type="button" id="rotate">Otočit</button><button type="button" id="stow"></button><button type="button" id="pay"></button></div>
 <div id="hud"><span id="score"></span><span><svg class="yuzu" aria-hidden="true"><use href="#yuzu"/></svg> <span id="caught"></span></span><span id="lives" role="img" aria-label="Životy"><svg viewBox="0 0 24 24"><use href="#life"/></svg><svg viewBox="0 0 24 24"><use href="#life"/></svg><svg viewBox="0 0 24 24"><use href="#life"/></svg></span></div>
+<button type="button" id="crew" hidden></button>
 <div id="place" role="status" hidden></div>
 <form id="chat">
   <button type="button" id="open" title="Šatna" aria-label="Šatna"><img src="assets/icons/wardrobe.webp" alt=""></button>
@@ -47,6 +48,15 @@
   <p id="album-note"></p>
   <ol id="fishes"></ol>
   <button type="button" id="shut" class="close" aria-label="Zavřít" autofocus><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4l14 13M17 3L4 17"/></svg></button>
+</dialog>
+<dialog id="friends" closedby="any" aria-labelledby="friends-title">
+  <h2 id="friends-title" class="noren"></h2>
+  <label for="nick">Jak ti máme říkat?</label>
+  <div class="nick"><input id="nick" maxlength="14" autocomplete="nickname" spellcheck="false"><button type="button" id="hop"></button></div>
+  <p id="crew-note" role="status"></p>
+  <ol id="crew-list"></ol>
+  <button type="button" id="invite">Zkopírovat odkaz</button>
+  <button type="button" id="friends-shut" class="close" aria-label="Zavřít"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M3 4l14 13M17 3L4 17"/></svg></button>
 </dialog>
 <dialog id="lobby" closedby="none" aria-labelledby="lobby-title">
   <h2 id="lobby-title" class="noren"></h2>

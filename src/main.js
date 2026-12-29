@@ -21,7 +21,9 @@ import { goHome, goOut, playDen } from './home/den.js'
 import { FISH } from './fishing/catalog.js'
 import { goFish, pull, stepFish } from './fishing/fishing.js'
 import { stand } from './shop/shop.js'
+import { share, friends, net } from './net/net.js'
 import './ui/controls.js'
+import './ui/friends.js'
 import './fishing/album.js'
 
 buildIsland()
@@ -36,6 +38,7 @@ renderer.setAnimationLoop(ms => {
   last = ms
   set({ now: now + dt })
   world.time.value = now
+  share(dt)
   renderer.shadowMap.needsUpdate = ++frame % 2 === 0
   if (mini) return playMini(dt)
   if (inHome) return playDen(dt)
@@ -54,4 +57,4 @@ renderer.setAnimationLoop(ms => {
   placeSpots()
   if (bag.open) stand.draw(dt)
 })
-window.game = { scene, camera, renderer, actors, me, ZONES, travel, earn, save, owned, get zone() { return zone }, enter, begin, GAMES, get mini() { return mini }, get run() { return run }, goHome, goOut, build, take, FURN, FISH, goFish, stepFish, pull, get cast() { return cast }, get den() { return den } } // pro ladění v konzoli
+window.game = { scene, camera, renderer, actors, me, ZONES, travel, earn, save, owned, get zone() { return zone }, enter, begin, GAMES, get mini() { return mini }, get run() { return run }, goHome, goOut, build, take, FURN, FISH, goFish, stepFish, pull, get cast() { return cast }, get den() { return den }, friends, net } // pro ladění v konzoli

@@ -15,11 +15,11 @@ npm run build        # hotová hra do dist/
 npm run preview      # vyzkoušení dist/
 ```
 
-`dist/` je statický web s relativními cestami (`base: './'`), takže poběží v kořeni domény, v podsložce i zabalený v appce. Dvojklikem na `index.html` se hra nespustí, prohlížeč moduly ze souboru nenačte. Three.js a písmo jsou z npm s pevnou verzí, hra nic nestahuje z cizích serverů.
+`dist/` je statický web s relativními cestami (`base: './'`), takže poběží v kořeni domény, v podsložce i zabalený v appce. Dvojklikem na `index.html` se hra nespustí, prohlížeč moduly ze souboru nenačte. Three.js a písmo jsou z npm s pevnou verzí, hra nic nestahuje z cizích serverů. Jen hraní s kamarády se připojuje k Firebase.
 
 Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké obrazovce, na mobilu (~360 × 740) i na nízkém okně (~844 × 390). Screenshoty patří do `.playwright-mcp/` (je v `.gitignore`).
 
-- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `enter('river')`, `begin()`, `mini`, `run`, `goHome()`, `goOut()`, `build(true)`, `take('kotatsu')`, `den`, `FURN`, `goFish('sea')`, `cast`, `pull()`, `stepFish(dt)`, `FISH`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
+- V konzoli je `window.game`: `me`, `actors`, `ZONES`, `travel('market')`, `earn(100)`, `save`, `owned`, `renderer`, `zone`, `enter('river')`, `begin()`, `mini`, `run`, `goHome()`, `goOut()`, `build(true)`, `take('kotatsu')`, `den`, `FURN`, `goFish('sea')`, `cast`, `pull()`, `stepFish(dt)`, `FISH`, `friends`, `net`. Na jiné místo se dá skočit přes `game.me.p.set(x, 0, z)`.
 - Test přepisuje uloženou hru v `localStorage` (`capyland-save`, `capyland-outfit`, `capyland-music`), tak si ji předem odlož a pak vrať.
 - Skutečná myš nad oknem testu hýbe kapybarou. Události s `isTrusted` je potřeba během testu zahodit.
 - Minihru jde odehrát zrychleně: ve smyčce volat `game.mini.stage.step(game.run, 1 / 60, true)`. Robotovi na to slouží `stage.things` (řeka) a `stage.top` (věž). Po změně trati v `plan()` ověř na desítkách jízd, že se dá projet bez nárazu.
@@ -42,12 +42,13 @@ src/games/        katalog, games.js (společný základ), stage.js (stavebnice m
 src/home/         katalog nábytku, nora, zařizování
 src/fishing/      katalog ryb, prut a voda, hra, album
 src/shop/         katalog oblečení, šatna a obchod
+src/net/          kamarádi na ostrově: config.js (údaje Firebase), db.js (databáze), net.js (posílání a cizí postavy)
 src/ui/           prvky stránky, kamera, popisky, klikací cedulky, ovládání
 ```
 
 - **Společný stav** se čte přímo (`import { me } from './state.js'`), ale JavaScript nedovolí přepsat proměnnou z jiného souboru. Mění se proto jen přes `set({ aim: null })`. Nová proměnná se musí přidat i dovnitř `set()`, jinak se změna tiše ztratí.
 - **Importy nesmí tvořit kruh.** Moduly si při načtení staví materiály a tvary, takže kruh skončí chybou „Cannot access before initialization“. Když se dva soubory potřebují navzájem, patří společná věc do třetího.
-- Tlačítka a klávesy se zapojují při načtení souboru, kterého se týkají. Soubor, který nikdo jiný neimportuje (`ui/controls.js`, `fishing/album.js`), musí načíst `main.js`.
+- Tlačítka a klávesy se zapojují při načtení souboru, kterého se týkají. Soubor, který nikdo jiný neimportuje (`ui/controls.js`, `ui/friends.js`, `fishing/album.js`), musí načíst `main.js`.
 
 ### Vzhled
 
@@ -81,7 +82,7 @@ Na co si dát pozor:
 
 - `capybara(furHex)` vrací `{ root, pet, wear(outfit), animate(dt, t, stav) }`. Obličej, brýle a kapsa se na povrch promítají raycastem (`onto`), takže se posunou s tvarem hlavy a trupu.
 - `actor()` obalí kapybaru stavem (cíl, cesta, sezení, emote, bublina) a HTML jmenovkou `.tag`, kterou `label()` každý snímek promítá do obrazovky. Hráč `me` i ostatní procházejí stejným `step()`. `still` znamená, že se postava netoulá.
-- Vše je lokální, multiplayer neexistuje.
+- `friend` je skutečný hráč odjinud: vede ho `net/net.js`, netoulá se a sám nemluví.
 
 ### Pohyb
 
@@ -127,6 +128,16 @@ Hraje se přímo na ostrově, ne ve vlastní scéně: hráč sedí na místě z 
 - **Šero** (`dusk()`) je podle hodin v počítači, protože na ostrově zatím není den a noc.
 - `buildFishing()` musí zůstat až za `buildNature()`, jinak posune náhodu a s ní celý porost.
 - Kamera se při rybaření přiblíží a počítá se tak, aby se mezi cedulku s úlovkem a lištu vešla ryba nad hlavou i splávek.
+
+### Kamarádi (multiplayer)
+
+Běží přes Firebase Realtime Database a anonymní přihlášení. Kdo má v odkazu stejný kód (`?ostrov=…`), je na stejném ostrově. Bez `config` v `net/config.js` je hra jen pro jednoho a Firebase se nestahuje.
+
+- **Sdílí se** chůze, sezení, zprávy, emoty, oblečení, mazlíček a kdo rybaří. Nora, minihry, yuzu a ostrované jsou u každého vlastní. Kdo je v noře, ostatním zmizí, a kdo hraje minihru, má to u jména.
+- **Zbytek hry o síti neví:** `share()` každých 0,15 s porovná `record()` s minulým stavem a pošle jen rozdíl. Neposílá se poloha v každém snímku, ale odkud a kam kdo jde (`at`), a chůzi dopočítá `step()` u každého zvlášť.
+- **Nový údaj** se přidává na třech místech: `record()`, `show()` a `database.rules.json`. Pravidla cizí pole odmítnou, takže se musí znovu vložit do konzole Firebase (Realtime Database → Rules), jinak se přestane posílat celá změna.
+- **Záznam** `islands/<kód>/<okno>` patří oknu, ne účtu, takže se dá zkoušet ve dvou oknech vedle sebe. Po zavření nebo výpadku ho smaže server (`onDisconnect`).
+- Zdarma je 100 připojených najednou a 10 GB stažených dat měsíčně.
 
 ## Jak něco přidat
 

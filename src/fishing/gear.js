@@ -17,6 +17,7 @@ export function makeRod(a) { // prut do tlapek, vlasec a splávek
   const threads = Array.from({ length: 9 }, () => { const m = add(scene, rod(1, 1, 1, 5), line); m.raycast = () => {}; return m })
   return { tip, float,
     show(on) { for (const m of [hand, float, ...threads]) m.visible = on },
+    drop() { for (const m of [hand, float, ...threads]) m.removeFromParent() },
     pose(tilt, bend, x, y, z, sag = .5, strain = 0) { // sklon a ohnutí prutu, kde je splávek, jak moc je vlasec prověšený a napnutý
       hand.rotation.x = tilt
       for (const j of joints) j.rotation.x = bend / joints.length

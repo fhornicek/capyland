@@ -19,7 +19,7 @@ export function inside(x, el) { // posune střed tak, aby prvek nepřečuhoval z
   return min(innerWidth - half, max(half, x))
 }
 export function label(a) {
-  const away = !inHome && abs(a.p.x - focus.x) > camera.right + 2
+  const away = a.gone || !inHome && abs(a.p.x - focus.x) > camera.right + 2
   if (a.el.hidden !== away) a.el.hidden = away
   if (away) return
   toScreen(a.el, a.p.x, a.p.y + 2.6 * SIZE, a.p.z)

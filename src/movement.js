@@ -56,7 +56,7 @@ export function step(a, dt) {
   if (!a.npc) for (const k of keys) { dx += DIR[k][0]; dz += DIR[k][1] }
   if (dx || dz) { a.target = a.emote = a.goal = null; a.route = []; set({ aim: null }) } // po chůzi šipkami kouká dál rovně, dokud se myš nepohne
   else if (a.target) { dx = a.target.x - a.p.x; dz = a.target.z - a.p.z }
-  const d = hypot(dx, dz), speed = a.npc ? 3.8 : 6, move = speed * dt // rychlost chůze
+  const d = hypot(dx, dz), speed = a.npc && !a.friend ? 3.8 : 6, move = speed * dt // rychlost chůze
   let walking = d > 0
   if (a.target && d <= max(move, a.route.length ? .8 : 0)) { a.target = a.route.shift() ?? null; walking = !!a.target }
   if (walking) {
@@ -78,7 +78,7 @@ export function step(a, dt) {
     const t = free(new THREE.Vector3(a.zone.x + random() * 19 - 9.5, 0, a.zone.z + random() * 13 - 7))
     if (read('land', t.x, t.z) > 1.5 && read('pool', t.x, t.z) < -1.2 && zoneAt(t.x) === a.zone) a.target = t
   }
-  if (a.npc && now > a.quiet + 6 && random() < dt * .07) { const lines = a.lines ?? a.zone.lines; say(a, lines[random() * lines.length | 0]) }
+  if (a.npc && !a.friend && now > a.quiet + 6 && random() < dt * .07) { const lines = a.lines ?? a.zone.lines; say(a, lines[random() * lines.length | 0]) }
   if (now > a.until) a.emote = null
   if (now > a.quiet) a.el.firstChild.hidden = true
 

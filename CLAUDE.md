@@ -6,14 +6,16 @@ Capyland je 3D hra v prohlížeči ve stylu Club Penguin, ale s kapybarami: rozt
 
 ## Spuštění a ověření
 
-Není tu build, `package.json`, linter ani testy. Celá hra je v `index.html`. Three.js a písmo se načítají z CDN (verze jsou připnuté v importmap a v `<link>`), takže je potřeba internet.
+Kód jsou obyčejné moduly v `src/`, skládá je Vite. Žádný TypeScript, framework, linter ani testy.
 
 ```sh
-open index.html                                # stačí dvojklik
-python3 -m http.server 8000 --bind 127.0.0.1   # nebo přes server, třeba pro Playwright
+npm install          # jednou po stažení
+npm run dev          # http://localhost:5173, po uložení se stránka sama obnoví (mobil na stejné wifi: npm run dev -- --host)
+npm run build        # hotová hra do dist/
+npm run preview      # vyzkoušení dist/
 ```
 
-Otevření dvojklikem (`file://`) musí fungovat dál, proto žádné vlastní soubory s moduly ani `fetch`.
+`dist/` je statický web s relativními cestami (`base: './'`), takže poběží v kořeni domény, v podsložce i zabalený v appce. Dvojklikem na `index.html` se hra nespustí, prohlížeč moduly ze souboru nenačte. Three.js a písmo jsou z npm s pevnou verzí, hra nic nestahuje z cizích serverů.
 
 Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké obrazovce, na mobilu (~360 × 740) i na nízkém okně (~844 × 390). Screenshoty patří do `.playwright-mcp/` (je v `.gitignore`).
 
@@ -25,15 +27,33 @@ Změny se ověřují v prohlížeči: screenshot a konzole bez chyb na široké 
 - Rychlost měř i s `game.renderer.setPixelRatio(2)` a následným `resize`; cíl je 60 fps.
 - Když se nepřeloží shader, hra běží dál a jen něco chybí. Pozná se to podle varování `useProgram: program not valid`.
 
-## Jak je soubor poskládaný
+## Jak je kód poskládaný
 
-CSS, HTML lišty, zařizování a šatny, pak jeden modul rozdělený komentáři `// ── … ──` v tomhle pořadí: vykreslování, stavebnice, kapybara, tvar ostrova, země a voda, kulisy, jednotlivé části ostrova, porost, katalog nábytku, katalog ryb, uložená hra, postavy, ovládání, hudba, minihry (společný základ, řeka, věž), domov (modely, nora, zařizování), rybaření (modely, hra, album), šatna a obchod, pohyb, popisky, hlavní smyčka.
+`index.html` je jen HTML (lišta, okna, cedulky), vzhled je v `src/style.css`.
+
+```
+src/main.js       spuštění, hlavní smyčka, window.game
+src/state.js      společný stav: now, me, mini, run, den, inHome, building, cast, zone, aim, held, keys
+src/actors.js     postavy; src/movement.js chůze a cesta po ostrově
+src/core/         počty a náhoda, vykreslování, stavebnice tvarů, bake(), barvy, uložená hra, zvuk
+src/models/       kapybara, mazlíčci, rostliny, věci, nábytek, ryby; look.js je staví a fotí
+src/island/       tvar, země a voda, place.js (put, block, scatter…), jednotlivé části ostrova, porost
+src/games/        katalog, games.js (společný základ), stage.js (stavebnice miniher), řeka, věž
+src/home/         katalog nábytku, nora, zařizování
+src/fishing/      katalog ryb, prut a voda, hra, album
+src/shop/         katalog oblečení, šatna a obchod
+src/ui/           prvky stránky, kamera, popisky, klikací cedulky, ovládání
+```
+
+- **Společný stav** se čte přímo (`import { me } from './state.js'`), ale JavaScript nedovolí přepsat proměnnou z jiného souboru. Mění se proto jen přes `set({ aim: null })`. Nová proměnná se musí přidat i dovnitř `set()`, jinak se změna tiše ztratí.
+- **Importy nesmí tvořit kruh.** Moduly si při načtení staví materiály a tvary, takže kruh skončí chybou „Cannot access before initialization“. Když se dva soubory potřebují navzájem, patří společná věc do třetího.
+- Tlačítka a klávesy se zapojují při načtení souboru, kterého se týkají. Soubor, který nikdo jiný neimportuje (`ui/controls.js`, `fishing/album.js`), musí načíst `main.js`.
 
 ### Vzhled
 
 Všechny modely jsou procedurální, žádné stažené 3D assety.
 
-- `toon` je stínovaný materiál s konturou, `thin` stínovaný bez kontury, `flat` bez stínování i kontury (oči, světla, pára).
+- `toon` je stínovaný materiál s konturou, `thin` stínovaný bez kontury, `flat` bez stínování i kontury (oči, světla, pára). Všechny jsou v `core/shapes.js`.
 - Kontury dělá `OutlineEffect`, proto se kreslí přes `outline.render`, ne `renderer.render`. Každý vlastní materiál, který ji mít nemá, potřebuje `userData.outlineParameters = { visible: false }`. S `InstancedMesh` kontury nefungují.
 - Tloušťka kontury `.0028` je vyzkoušená, silnější se nelíbila.
 
@@ -81,7 +101,7 @@ Na co si dát pozor:
 Minihra běží ve vlastní scéně místo ostrova: dokud je `mini` nastavené, smyčka volá jen `playMini()` a ostrov stojí. Otevře se přes `enter(id)` z cedulky na ostrově nebo tlačítkem s pohárem.
 
 - **Společné:** okno `#lobby` (před hrou, o pauze i po hře), počítadlo, tři životy, rekordy, medaile a žebříček. Hra o tom neví, jen mění `run.score` a volá `gain()` a `hurt()`.
-- **`run`** je jedna rozehraná hra: `ready` → `live` → `over` (dohrává se konec) → `done`. Odměny a rekordy zapisuje jen `settle()`.
+- **`run`** je jedna rozehraná hra (mění se přes `set({ run })` jen v `newRun()` a `leave()`): `ready` → `live` → `over` (dohrává se konec) → `done`. Odměny a rekordy zapisuje jen `settle()`.
 - **Dnešní výzva** má pro všechny stejnou trať. Všechno, co ji ovlivňuje, se proto musí losovat přes `run.rnd()` a nesmí záviset na čase ani na tom, jak hráč hraje. `random()` je jen na ozdoby.
 - **Soupeři** v žebříčku jsou zatím ostrované s pevnými výkony (`rivals`). Se serverem je nahradí skuteční hráči.
 - **Řeka** (`makeRiver`): `plan()` skládá řádky překážek a v každém nechá volný pruh, do kterého se dá stihnout dojet. **Věž** (`makeTower`): kapybary jsou slité modely a klonují se, takže jich může být libovolně.
@@ -110,7 +130,7 @@ Hraje se přímo na ostrově, ne ve vlastní scéně: hráč sedí na místě z 
 
 ## Jak něco přidat
 
-**Věc na ostrov**, v `buildSquare`, `buildRiver`, `buildMarket`, `buildBeach` nebo `buildNature`:
+**Věc na ostrov** (`src/island/`), v `buildSquare`, `buildRiver`, `buildMarket`, `buildBeach` nebo `buildNature`:
 
 ```js
 const g = put(x, z, natočení, měřítko)      // skupina na povrchu terénu
@@ -122,15 +142,15 @@ Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `bou
 
 **Klikací místo:** `spot(text, x, z, [x, y, z] popisku, { run() { … } })`. Kapybara dojde na `x, z` a pak se spustí `run`.
 
-**Minihra:** řádek v `GAMES` (název, návod, jednotky, medaile, výhra, soupeři), záznam v `save.games` a funkce `make()`, která vrátí `{ scene, camera, hero, fit, start, step }` a podle ovládání `aim(e)` nebo `tap()`. Věci z ostrova se do ní berou přes `model(() => tree(0, 0, 1, 'sakura', true))`, pak `.clone()`. K dispozici je `newStage`, `sparks`, `board`, `buoy`, `pop` a `tone` (zvuk bez souboru).
+**Minihra:** řádek v `GAMES` (`games/catalog.js`: název, návod, jednotky, medaile, výhra, soupeři), záznam v `save.games` a pod stejným klíčem v `MAKE` (`games/games.js`) funkce, která vrátí `{ scene, camera, hero, fit, start, step }` a podle ovládání `aim(e)` nebo `tap()`. Věci z ostrova se do ní berou přes `model(() => tree(0, 0, 1, 'sakura', true))`, pak `.clone()`. K dispozici je `newStage`, `sparks`, `board`, `buoy`, `pop` a `tone` (zvuk bez souboru).
 
-**Nábytek:** řádek ve `FURN` (název, záložka, cena, počet polí, případně `seat`, kam si kapybara sedne) a model pod stejným klíčem ve `FURN_LOOK`, stěna nebo podlaha má místo modelu vzor v `PATTERNS`. Střed věci je v nule a čelo k +z. Obrázek na kartičku se vyfotí sám.
+**Nábytek:** řádek ve `FURN` (`home/catalog.js`: název, záložka, cena, počet polí, případně `seat`, kam si kapybara sedne) a model pod stejným klíčem ve `FURN_LOOK` (`models/furniture.js`), stěna nebo podlaha má místo modelu vzor v `PATTERNS`. Střed věci je v nule a čelo k +z. Obrázek na kartičku se vyfotí sám.
 
-**Ryba:** řádek ve `FISH` (název, kde bere, vzácnost 0–3, velikost, případně `dusk`, `odds` a `unit`) a model pod stejným klíčem ve `FISH_LOOK`: podél osy x, hlavou k +x, oko jen na straně +z. Obyčejnou rybu poskládá `finny()`. Obrázek i stín do alba se vyfotí samy.
+**Ryba:** řádek ve `FISH` (`fishing/catalog.js`: název, kde bere, vzácnost 0–3, velikost, případně `dusk`, `odds` a `unit`) a model pod stejným klíčem ve `FISH_LOOK` (`models/fish.js`): podél osy x, hlavou k +x, oko jen na straně +z. Obyčejnou rybu poskládá `finny()`. Obrázek i stín do alba se vyfotí samy.
 
 **Postava:** `actor(jméno, x, z, { zone, fur, hat, face, body, pet, still, turn })` a hlášky v `ZONES`, nebo vlastní v `lines`. Prut dostane přes `makeRod()` a `fishing: true`.
 
-**Oblečení:**
+**Oblečení** (katalog `ITEMS` a `PRICE` je v `shop/catalog.js`):
 
 - Čepice a brýle: řádek v `ITEMS` a model se stejným klíčem ve `wearables` uvnitř `capybara()`.
 - Mikina: řádek v `ITEMS.body` a barva v `HOODIES` (všechny mikiny sdílejí jeden model).
@@ -145,4 +165,4 @@ Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `bou
 - Hodnoty z `localStorage` při načtení ověřit; neznámé věci se ignorují.
 - `// ponytail:` označuje vědomé zjednodušení a kdy ho nahradit.
 - `assets/icons/` jsou ikony lišty (průhledné WebP, 192 × 192), vyříznuté z `assets/source/toolbar-icons.jpeg` na zeleném pozadí.
-- `assets/audio/island-sway.mp3` je hudba na pozadí ze služby Suno. Hraje přes `<audio>`, ne přes Web Audio: to by při otevření dvojklikem mlčelo.
+- `assets/audio/island-sway.mp3` je hudba na pozadí ze služby Suno. Hraje přes `<audio>`, takže se stahuje průběžně a hru nebrzdí.

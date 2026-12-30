@@ -3,13 +3,22 @@ import { store, load } from './save.js'
 import { $ } from '../ui/dom.js'
 
 // Přehrává ji prohlížeč mimo hru a stahuje průběžně, takže hru nebrzdí. Pustit se smí až po prvním kliknutí nebo klávese.
-const song = $('song')
+const island = $('song')
+let song = island // co právě hraje
 let music = load('capyland-music') !== false
-song.volume = .35 // ponytail: iPhone hlasitost ignoruje a hraje naplno; kdyby to vadilo, ztišit přímo soubor
+for (const a of document.querySelectorAll('audio')) a.volume = .35 // ponytail: iPhone hlasitost ignoruje a hraje naplno; kdyby to vadilo, ztišit přímo soubor
 function playMusic() {
   $('music').setAttribute('aria-pressed', music)
   if (music && !document.hidden) song.play().catch(() => {}) // ještě se nesmí: zkusí se to při dalším kliknutí
   else song.pause()
+}
+export function tune(id) { // minihra s vlastní písničkou <audio id="song-…"> ji hraje od začátku, jinak zní ostrovní a naváže tam, kde přestala
+  const next = $('song-' + id) ?? island
+  if (next === song) return
+  song.pause()
+  song = next
+  if (song !== island) song.currentTime = 0
+  playMusic()
 }
 for (const type of ['pointerup', 'keydown']) addEventListener(type, () => { if (music && song.paused) playMusic() })
 document.addEventListener('visibilitychange', playMusic) // na pozadí mlčí

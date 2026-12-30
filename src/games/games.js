@@ -3,7 +3,7 @@ import { me, mini, run, building, set, keys, DIR } from '../state.js'
 import { random, max, dice } from '../core/math.js'
 import { outline } from '../core/render.js'
 import { save, owned, earn } from '../core/save.js'
-import { tone } from '../core/sound.js'
+import { tone, tune } from '../core/sound.js'
 import { $, bag, curtain } from '../ui/dom.js'
 import { resize } from '../ui/view.js'
 import { pop } from '../ui/labels.js'
@@ -40,6 +40,7 @@ export function enter(id = played) {
   me.target = me.goal = null
   keys.clear()
   document.body.classList.add('arcade')
+  tune(id)
   resize()
   newRun()
   showLobby()
@@ -49,6 +50,7 @@ function leave() {
   lobby.close()
   set({ mini: null, run: null })
   document.body.classList.remove('arcade')
+  tune()
   resize()
 }
 export function begin() { // hrát, znovu, nebo pokračovat po pauze

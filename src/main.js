@@ -3,7 +3,7 @@ import { now, me, held, zone, mini, run, den, inHome, cast, set } from './state.
 import { sin, hypot, min } from './core/math.js'
 import { renderer, outline, scene, camera } from './core/render.js'
 import { outfit, save, owned, showPurse, earn } from './core/save.js'
-import { bag } from './ui/dom.js'
+import { $, bag } from './ui/dom.js'
 import { follow, resize } from './ui/view.js'
 import { label, arrive } from './ui/labels.js'
 import { placeSpots } from './ui/spots.js'
@@ -26,7 +26,7 @@ import './ui/controls.js'
 import { arriveOnline } from './ui/friends.js'
 import './fishing/album.js'
 
-buildIsland()
+await buildIsland()
 set({ me: actor('Ty', 0, 4.5, { npc: false, ...outfit }) })
 showPurse()
 addEventListener('resize', resize)
@@ -57,5 +57,10 @@ renderer.setAnimationLoop(ms => {
   for (const a of actors) label(a)
   placeSpots()
   if (bag.open) stand.draw(dt)
+})
+requestAnimationFrame(() => { // přijde na řadu hned po prvním snímku hry: načítací obrazovka se rozplyne
+  const box = $('loading'), video = box.firstElementChild
+  box.classList.add('done')
+  setTimeout(() => { box.remove(); video.removeAttribute('src'); video.load() }, 450) // bez src se zbytek videa nestahuje
 })
 window.game = { scene, camera, renderer, actors, me, ZONES, travel, earn, save, owned, get zone() { return zone }, enter, begin, GAMES, get mini() { return mini }, get run() { return run }, goHome, goOut, build, take, FURN, FISH, goFish, stepFish, pull, get cast() { return cast }, get den() { return den }, friends, net } // pro ladění v konzoli

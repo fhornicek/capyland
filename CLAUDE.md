@@ -48,6 +48,7 @@ src/ui/           prvky stránky, kamera, popisky, klikací cedulky, ovládání
 
 - **Společný stav** se čte přímo (`import { me } from './state.js'`), ale JavaScript nedovolí přepsat proměnnou z jiného souboru. Mění se proto jen přes `set({ aim: null })`. Nová proměnná se musí přidat i dovnitř `set()`, jinak se změna tiše ztratí.
 - **Importy nesmí tvořit kruh.** Moduly si při načtení staví materiály a tvary, takže kruh skončí chybou „Cannot access before initialization“. Když se dva soubory potřebují navzájem, patří společná věc do třetího.
+- **Načítání:** `#loading` v `index.html` ukazuje video ve smyčce, dokud `main.js` nevykreslí první snímek. `buildIsland()` je proto `async` a mezi částmi ostrova pouští prohlížeč ke slovu, jinak by se video nerozběhlo.
 - Tlačítka a klávesy se zapojují při načtení souboru, kterého se týkají. Soubor, který nikdo jiný neimportuje (`ui/controls.js`, `fishing/album.js`), musí načíst `main.js`.
 
 ### Vzhled
@@ -178,3 +179,4 @@ Nejdřív se podívej, co už je hotové: `tree`, `palm`, `bush`, `flower`, `bou
 - `// ponytail:` označuje vědomé zjednodušení a kdy ho nahradit.
 - `assets/icons/` jsou ikony tlačítek (průhledné WebP, 192 × 192), vyříznuté z obrázků na zeleném pozadí v `assets/source/`. Tlačítka mají mít vlastní kreslené ikony, ne obecné symboly. `music-on.webp` vznikla z přeškrtnuté `music-off.webp` odstraněním čáry. Kreslenou ikonu zatím nemá jen pauza v minihře a odchod z nory.
 - `assets/audio/island-sway.mp3` je hudba na pozadí ze služby Suno. Hraje přes `<audio>`, takže se stahuje průběžně a hru nebrzdí. Divoká řeka má vlastní `wild-river.mp3`; další minihře stačí přidat do `index.html` `<audio id="song-klíč">`, přepíná to `tune()` v `core/sound.js`.
+- `assets/video/loading.mp4` je načítací video bez zvuku (304 × 448, 10 s): kapybara vyklíčovaná z `assets/source/gemini_generated_video_fe6e6c12.mp4` na bílé. Stránka ho přes `mix-blend-mode:multiply` násobí s krémovou `--wall`, proto má barvy předem vydělené touhle barvou. Jiné pozadí znamená video přepočítat. `loading.webp` je jeho první snímek.

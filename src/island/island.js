@@ -12,8 +12,8 @@ import { buildBeach } from './beach.js'
 import { buildNature } from './nature.js'
 import { buildFishing } from '../fishing/fishing.js'
 
-export function buildIsland() {
-  buildSquare(); buildRiver(); buildMarket(); buildBeach(); buildNature(); buildFishing()
+export async function buildIsland() {
+  for (const build of [buildSquare, buildRiver, buildMarket, buildBeach, buildNature, buildFishing]) { await new Promise(r => setTimeout(r)); build() } // mezi částmi se prohlížeč nadechne, ať se rozběhne načítací video
   for (const g of chunks.values()) bake(g)
   for (const { x, z, r, k } of shades) { // měkké stíny pod věcmi se zapečou do země
     const a = (r + .8) / AREA.w * COLS, ci = (x - AREA.x) / AREA.w * COLS, cj = (z - AREA.z) / AREA.d * ROWS

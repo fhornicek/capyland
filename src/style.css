@@ -12,6 +12,13 @@ canvas { display:block; touch-action:none; cursor:pointer }
 button { padding:0; border:0; background:none; color:inherit; font:inherit; cursor:pointer }
 :focus-visible { outline:3px solid #1f5f99; outline-offset:3px }
 
+/* Načítání: malá kapybara na jednokolce, dokud se ostrov nepostaví. Video má bílé pozadí a násobí se se stránkou, takže jeho okraj není vidět */
+#loading { position:fixed; inset:0; z-index:9; display:grid; place-content:center; justify-items:center; gap:10px; background:var(--wall); transition:opacity .4s }
+#loading.done { opacity:0; pointer-events:none }
+#loading video { display:block; height:190px; aspect-ratio:304/448; mix-blend-mode:multiply; background:url(../assets/video/loading.webp) 0 0/100% 100% } /* první snímek, než se video stáhne */
+#loading video::-webkit-media-controls-start-playback-button { display:none !important; -webkit-appearance:none } /* iPhone v úsporném režimu video nepustí a kreslí přes něj šipku */
+#loading p { margin:0; font-size:20px; font-weight:800 }
+
 /* Jmenovky a bubliny */
 .tag { position:fixed; left:0; top:0; pointer-events:none; width:0 }
 .tag:where(:has(p:not([hidden]))) { z-index:1 } /* bublina nad cizí jmenovky */
@@ -269,4 +276,4 @@ h3:first-child { margin-top:0 }
   #edit, #quit { top:66px; left:auto; right:14px } #prize { top:66px; left:14px; translate:none; min-height:0 } #album p { margin-top:4px; font-size:14px } .building > .purse { left:68px; right:auto } #tools button { padding:5px 11px 8px; font-size:14px }
 }
 @media (max-height:480px) { #friends { max-height:calc(100dvh - 30px); padding-bottom:18px } #friends[open] { gap:6px } #hoodies label { aspect-ratio:1 } #lobby { max-height:calc(100dvh - 30px); padding-bottom:16px } #lobby[open] { gap:8px 24px } #medals i { width:34px; height:34px; margin-bottom:2px } #medals { margin-top:8px !important } #total { font-size:34px } #verdict p { margin-bottom:4px; font-size:14px } #ranks { margin-top:4px !important } #ranks li { padding-block:1px 0 } .go button { padding-block:5px 9px } dialog { padding-top:72px } .noren { height:70px; font-size:30px } dialog:not(.shop) .mirror p { display:none } .mirror p { margin-top:14px } }
-@media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important } }
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important } #loading video { object-position:-999px } /* zůstane jen první snímek */ }
